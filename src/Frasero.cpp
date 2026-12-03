@@ -180,7 +180,7 @@ void fraseroReset() {
 
 // ---------- dibujo ----------
 static void drawWrap(const String &msg, int startY, int maxLines) {
-  const int MAXC = 21;
+  const int MAXC = 20;   // con 4 px de margen a cada lado
   int y = startY;
   String rem = msg;
   int ln = 0;
@@ -190,7 +190,7 @@ static void drawWrap(const String &msg, int startY, int maxLines) {
       cut = MAXC;
       for (int i = cut; i > 0; i--) if (rem.charAt(i) == ' ') { cut = i; break; }
     }
-    display.setCursor(0, y);
+    display.setCursor(4, y);
     display.print(rem.substring(0, cut));
     rem = rem.substring(cut);
     if (rem.length() > 0 && rem.charAt(0) == ' ') rem = rem.substring(1);
@@ -225,16 +225,14 @@ static void drawCompose() {
     y += 13;
   }
 
-  display.drawFastHLine(0, 59, 128, SH110X_WHITE);
+  display.drawFastHLine(4, 59, 120, SH110X_WHITE);
   display.setTextColor(SH110X_WHITE);
   String prev = composeMessage();
   if (prev.length() == 0) prev = "(vacio)";
-  drawWrap(prev, 64, 3);
+  drawWrap(prev, 65, 3);
 
-  display.setCursor(0, 108);
-  display.print("A:fija/avanza B:atras");
-  display.setCursor(0, 118);
-  display.print("manten A: piezas");
+  Ui_center("manten A: piezas", 100);
+  Ui_hintBar("A", s_pos == FR_CATEGORIES - 1 ? "Enviar" : "Fijar", "B", "Atras");
   display.display();
 }
 
@@ -251,21 +249,16 @@ static void drawManage() {
   display.setTextSize(1);
   display.setTextColor(SH110X_WHITE);
 
-  int y = 18;
+  int y = 20;
   for (int s = 0; s < FR_SLOTS_PER_CAT; s++) {
-    display.setCursor(0, y);
-    display.print(s == s_manageSlot ? ">" : " ");
-    display.print(s + 1);
-    display.print(" ");
     String v = g_custom[s_pos][s];
     if (v.length() == 0) v = "(vacio)";
-    display.print(fitLine(v, 16));
-    y += 12;
+    drawListRow(y, String(s + 1) + "  " + fitLine(v, 15), s == s_manageSlot);
+    y += 15;
   }
 
-  display.setCursor(0, 80);  display.print("A: crear/editar");
-  display.setCursor(0, 92);  display.print("B: vaciar");
-  display.setCursor(0, 104); display.print("manten B: volver");
+  Ui_center("manten B: volver", 86);
+  Ui_hintBar("A", "Editar", "B", "Vaciar");
   display.display();
 }
 

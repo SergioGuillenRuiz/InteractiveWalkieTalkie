@@ -187,7 +187,7 @@ void drawMenu(){
   //Iconos (Y=8: deja libre la franja superior Y=0..7 para la barra de estado)
   display.drawBitmap(3, 8, flechaBitMap, 40, 30, SH110X_WHITE);
   display.drawBitmap(48, 8, carpetaBitMap, 40, 30, SH110X_WHITE);
-  display.drawBitmap(90, 8, iconoMando, 40, 30, SH110X_WHITE);
+  display.drawBitmap(88, 8, iconoMando, 40, 30, SH110X_WHITE);
 
   // No se vuelca aquí: el volcado a pantalla lo hacen moveCursor() y
   // Display_update(). Así el menú se redibuja en el buffer en cada iteración
@@ -326,9 +326,10 @@ void Ui_iconGrid(const char *title, const char *const *names, const unsigned cha
   if (sel < 0) sel = 0;
   if (sel >= n) sel = n - 1;
   const int cols = 3, rows = (n + cols - 1) / cols;
-  const int cw = 40, ch = rows <= 2 ? 40 : 30;
+  const int cw = 40, ch = rows <= 2 ? 40 : 32;
   const int gx = (SCREEN_WIDTH - cols * cw) / 2;
   const int gy = rows <= 2 ? 22 : 17;
+  const int IC = 22;                                   // lado de los iconos (tools/gen_icons.py)
   const int from = (first || s_gridSel < 0) ? sel : s_gridSel;
   const int frames = (from == sel) ? 1 : 3;
   for (int f = 1; f <= frames; f++) {
@@ -338,10 +339,13 @@ void Ui_iconGrid(const char *title, const char *const *names, const unsigned cha
     int px = Anim_lerp(fx, tx, e), py = Anim_lerp(fy, ty, e);
     display.clearDisplay();
     drawTitleBar(title);
+    // el icono elegido da un saltito al llegar la casilla (como el hipopotamo en hippoReact) y aterriza en el ultimo fotograma
+    static const int8_t hop[3] = { -4, -2, 0 };
     for (int i = 0; i < n; i++) {
-      int x = gx + (i % cols) * cw + (cw - 20) / 2;
-      int y = gy + (i / cols) * ch + (ch - 20) / 2;
-      display.drawBitmap(x, y, icons[i], 20, 20, SH110X_WHITE);
+      int x = gx + (i % cols) * cw + (cw - IC) / 2;
+      int y = gy + (i / cols) * ch + (ch - IC) / 2;
+      if (i == sel && frames > 1) y += hop[f - 1];
+      display.drawBitmap(x, y, icons[i], IC, IC, SH110X_WHITE);
     }
     xorPill(px + 3, py + 3, cw - 6, ch - 6);
     Ui_center(names[sel], 116, 1);

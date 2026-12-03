@@ -166,6 +166,11 @@ chatmsg 50 37 m7
 run 300
 chatmsg 50 38 m8
 run 300
+# (m7 y m8 solo habian salido una vez: se repiten igual que el resto)
+chatmsg 50 37 m7
+run 300
+chatmsg 50 38 m8
+run 300
 expect serial no leidos: 8
 pot 350                         # columna Hist del menu; en la lista cae en una fila visible (no hace falta desplazarse)
 wait 300

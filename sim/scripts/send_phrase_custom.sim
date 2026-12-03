@@ -20,8 +20,8 @@ hold morse 2200
 wait 200
 expect text palabras
 # Fix #2: el cursor arranca en el slot 1 aunque el pote venga alto (1023)
-expect text >1
-expect notext >4
+expect pixel 60 17 on     # la píldora está en la fila 1...
+expect pixel 60 62 off    # ...y no en la 4
 
 # Elegir slot 1 (pote bajo -> slot 0)
 pot 0

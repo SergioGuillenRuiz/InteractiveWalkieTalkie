@@ -458,7 +458,7 @@ static void cpuLightSleep() {
 static void drawSleepAlert() {
     display.clearDisplay();
     drawTitleBar("Mensaje nuevo");
-    display.drawBitmap(54, 17, iconoCorazon, 20, 20, SH110X_WHITE);
+    display.drawBitmap(53, 16, iconoCorazon, 22, 22, SH110X_WHITE);
     String from = g_alertFrom ? (String("De #") + String((int)g_alertFrom)) : String("De ?");
     int n = History_unreadCount();
     if (n > 1) from += String("  (") + String(n) + " sin leer)";

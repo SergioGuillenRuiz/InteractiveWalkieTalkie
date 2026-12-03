@@ -4,13 +4,14 @@ Un par de equipos de bolsillo (ESP8266 + módulo LoRa SX1276 + pantalla OLED, **
 que se mandan mensajes cifrados por radio, sin móvil ni internet. Versión del firmware: **V2.0**.
 
 * **Mensajes:** texto en Morse, mensajes rápidos con icono, letras con una rueda, frases por piezas y dibujos de 24×24 píxeles.
-* **Mascota:** un hipopótamo anima la pantalla, avisa cuando llega algo y se duerme solo.
+* **Mascota:** un hipopótamo anima la pantalla, saluda al encender, avisa cuando llega algo y se duerme solo.
+* **Interfaz:** minimalista y coherente, con iconos propios dibujados al estilo del hipopótamo (`tools/gen_icons.py`): cabecera con línea fina, selección en "píldora" que se desliza, barra de pistas de botones (`A` Entrar · `B` Volver) y transiciones suaves en todas las pantallas.
 * **Juegos:** Tetris cooperativo, Poker, Tres en raya… y un radar para localizar al otro equipo.
 * **Seguridad:** cada pareja de equipos tiene su propia clave (emparejamiento), con mensajes cifrados y autenticados.
 
 > **Estado.** Todo lo descrito aquí está verificado en el **simulador** (`sim/`, 49 suites de tests con la radio y el
-> chip modelados). **Falta compilarlo y probarlo en la placa**: ver [`path.md`](path.md) (hoja de ruta, riesgos y decisiones
-> pendientes).
+> chip modelados). El firmware **compila para el ESP8266** (placa `nodemcuv2`; ~440 KB de flash y ~47 KB de RAM estática),
+> pero **aún no se ha probado en la placa real**: ver [`path.md`](path.md) (hoja de ruta, riesgos y decisiones pendientes).
 
 ## Índice
 
@@ -39,7 +40,12 @@ que se mandan mensajes cifrados por radio, sin móvil ni internet. Versión del 
  PWR    | Power Source     | 3.2V LiPo Battery          | 1
 ```
 
-![Vista previa de la carcasa](planos/CarcasaPreview.png)
+![Vista previa de la funda compacta](planos/FundaCompactaPreview.png)
+
+**Funda:** [`planos/`](planos/) contiene una funda **compacta de 58,6 × 42,0 × 19,2 mm** (un 59 % menos de volumen que la
+original de 100 × 40 × 29 mm, archivada en `planos/original/`) con los módulos apilados, USB y antena en las paredes y
+cuatro tornillos M2. Los STL se generan con `python3 planos/generar_funda.py`; las medidas, los supuestos que hay que
+confirmar con un calibre y lo que falta (cargador de la batería) están en [`planos/README.md`](planos/README.md).
 
 * Nota: El proyecto utiliza placas genéricas para el microcontrolador y la pantalla,
   usar otra placa diferente no debería suponer un problema, en caso de error,
@@ -74,6 +80,9 @@ pio run -t upload        # cargar en la placa conectada por USB
 pio device monitor       # registro serie a 115200 baudios
 ```
 
+> El firmware se ha compilado también para la placa (ESP8266 Arduino core 3.1.2, mismo `nodemcuv2`) con el toolchain oficial
+> de Xtensa, sin errores; `pio run` en tu equipo es el camino habitual. Sin placa conectada no se ha podido comprobar el arranque.
+
 Carga **el mismo firmware en los dos equipos** y después **empareja** uno con otro (ver *Emparejar los dos equipos*):
 la clave de cifrado no viene en el firmware, la crea cada pareja. Cada equipo tiene un número propio
 (**"Equipo #N"**, de 1 a 254, derivado del chip y visible en el registro serie al arrancar).
@@ -84,7 +93,8 @@ la clave de cifrado no viene en el firmware, la crea cada pareja. Cada equipo ti
 
 ### Controles
 
-El equipo se maneja con dos botones y el potenciómetro:
+Casi todas las pantallas llevan abajo una **barra de pistas** con la tecla en una ficha invertida y su acción (`A` Entrar · `B` Volver),
+así que no hace falta recordar nada. El equipo se maneja con dos botones y el potenciómetro:
 
 | Control | Para qué sirve |
 |---|---|
@@ -97,6 +107,7 @@ El equipo se maneja con dos botones y el potenciómetro:
 
 Tres iconos en fila (gira el potenciómetro para mover el cursor y pulsa **A** para entrar) y el hipopótamo debajo:
 
+* Al **encender**, el hipopótamo hace una pequeña entrada (≈ 2 s; cualquier botón la salta).
 * **Env** — enviar un mensaje. **Hist** — historial de mensajes. **Jueg** — juegos.
 * **Barra superior:** a la izquierda, tu batería; en el centro, la **hora** (`--:--` si nadie la ha puesto);
   a la derecha, el **corazón** (vacío = nadie en alcance; lleno = al menos un compañero cerca) y, junto a él, la
@@ -156,7 +167,8 @@ Al enviar sale una pantalla con el resultado:
 * Si en unos 3 s no llega la confirmación: **(sin confirmar)**. No pasa nada: el equipo **reintenta solo** (hasta 3 veces,
   cada ~5 s) y, si el compañero estaba fuera de alcance, lo reenvía en cuanto vuelva a oírlo. Los mensajes pendientes
   **sobreviven a un reinicio**.
-* **A** vuelve a empezar (otro mensaje), **B** vuelve al menú principal.
+* **A** vuelve a empezar (otro mensaje), **B** vuelve al menú principal. El resultado se cuenta con una pequeña escena del hipopótamo
+  (un sobre que viaja y un tic cuando llega).
 
 Si varios equipos reciben el mismo mensaje, todos lo confirman; basta la primera confirmación para marcarlo como entregado.
 
@@ -250,6 +262,7 @@ cd sim/linux
 ./run.sh                 # modo interactivo (abre una ventana de GNOME Terminal)
 ```
 
-El simulador funciona en **Linux** (es la única plataforma que se mantiene). Requiere `g++`/`gcc`. Más detalles en [`sim/README.md`](sim/README.md) y [`sim/linux/README.md`](sim/linux/README.md).
+El simulador funciona en **Linux** (es la única plataforma que se mantiene). Requiere `g++`/`gcc`. Los guiones aceptan, además de pulsaciones y comprobaciones, `shot <nombre>` (captura BMP 512×512 con `--shots <dir>`) y `splash`
+(reproduce la entrada del arranque). Más detalles en [`sim/README.md`](sim/README.md) y [`sim/linux/README.md`](sim/linux/README.md).
 
 La hoja de ruta (qué está terminado, qué falta, riesgos y decisiones pendientes) está en [`path.md`](path.md).

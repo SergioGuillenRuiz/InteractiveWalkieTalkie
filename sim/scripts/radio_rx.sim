@@ -91,6 +91,8 @@ wait 800
 ff 305000                                  # a SLEEP (pantalla apagada)
 expect panel off
 waitfor txend                                # (si la baliza cae justo aqui, el modo es TX, no RX)
+wait 150                                     # (y si empieza JUSTO ahora, se espera tambien a que acabe)
+waitfor txend
 expect radiomode rxcont
 radio mark
 chatmsg 50 30 avisa en suspension
@@ -103,6 +105,8 @@ run 9000
 expect panel off
 ff 950000                                  # 15 min y pico sin oir NADA
 wait 500
+waitfor txend
+wait 150                                   # (una baliza que arranque justo ahora: esperar tambien a que acabe)
 waitfor txend
 expect radiomode rxcont                    # por defecto (LORA_DEEP_SLEEP = 0) la radio NO se duerme: sigue alcanzable
 radio mark

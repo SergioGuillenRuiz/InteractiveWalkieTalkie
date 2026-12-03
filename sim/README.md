@@ -284,6 +284,7 @@ screen              dibuja el OLED en el terminal
 text                imprime el texto dibujado en pantalla
 serial              imprime el log serie del firmware
 shot [nombre]       guarda una captura BMP en out/linux/
+splash              reproduce la animación de arranque del hipopótamo (≈ 2,3 s; un botón la salta)
 expect text <sub>      la pantalla contiene <sub>
 expect notext <sub>    la pantalla NO contiene <sub>
 expect serial <sub>    el log serie contiene <sub>
