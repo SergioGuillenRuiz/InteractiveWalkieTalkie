@@ -16,6 +16,11 @@ static int lastRssi = -200;   // RSSI del último paquete recibido
 // prolongada: ni oye ni emite, ahorra ~11 mA).
 enum RadioPolicy { RP_LISTEN, RP_SLEEP };
 static RadioPolicy g_policy = RP_LISTEN;
+static uint32_t g_holdUntil = 0;     // no emitir antes de este instante (solo vale si g_holdActive)
+static bool     g_holdActive = false; // hay una pausa de escucha-antes-de-hablar en curso. SIN esta marca, el 0 inicial se leia como
+                                      // "un instante futuro" en cuanto millis() pasaba de 2^31 (a los 24,8 dias encendido) y la radio
+                                      // se creia ocupada otros 24,8 dias: ni balizas ni nada que espere a Lora_busy()
+static bool     g_sawBusy = false;   // se vio el canal ocupado desde la ultima vez que se programo la pausa
 static uint32_t    g_deepSleepMs = LORA_DEEP_SLEEP;   // ver Lora_setDeepSleepMs()
 static bool        g_rangeMode = false;               // HippoRadar: SF10 / +20 dBm
 static uint32_t    g_lastWatch = 0;
@@ -209,6 +214,7 @@ void Lora_begin() {
   // Marcar como listo y empezar a escuchar
   g_rxqN = 0;
   g_txActive = false;
+  g_holdActive = false; g_sawBusy = false;
   g_rangeMode = false;
   g_deepSleepMs = LORA_DEEP_SLEEP;
   loraReady = true;
@@ -249,16 +255,18 @@ uint32_t Lora_deepSleepMs()               { return g_deepSleepMs; }
 
 // Acceso al canal sin bloquear (ver MyLora.h). La pausa aleatoria posterior a ver el canal ocupado se guarda
 // en g_holdUntil: la consulta es barata (un par de lecturas SPI) y se hace en cada vuelta del bucle.
-static uint32_t g_holdUntil = 0;     // no emitir antes de este instante
-static bool     g_sawBusy = false;   // se vio el canal ocupado desde la ultima vez que se programo la pausa
 
 bool Lora_busy() {
   if (!loraReady || g_policy != RP_LISTEN) return false;
   if (txBusy()) return true;
   uint32_t now = millis();
   if (channelBusy()) { g_sawBusy = true; return true; }
-  if (g_sawBusy) { g_sawBusy = false; g_holdUntil = now + 1 + (uint32_t)random(CSMA_BACKOFF_MS); }
-  return (int32_t)(now - g_holdUntil) < 0;
+  if (g_sawBusy) { g_sawBusy = false; g_holdUntil = now + 1 + (uint32_t)random(CSMA_BACKOFF_MS); g_holdActive = true; }
+  if (g_holdActive) {
+    if ((int32_t)(now - g_holdUntil) < 0) return true;
+    g_holdActive = false;
+  }
+  return false;
 }
 bool Lora_isAsleep()    { return loraReady && g_policy == RP_SLEEP; }
 
@@ -272,7 +280,7 @@ void Lora_setRangeMode(bool on) {
   g_rangeMode = on;
   LoRa.idle();
   LoRa.setSpreadingFactor(on ? 10 : LORA_SPREADING);
-  LoRa.setTxPower(on ? 20 : LORA_POWER);
+  LoRa.setTxPower(on ? RADAR_TX_DBM : LORA_POWER);
   if (g_policy == RP_LISTEN) LoRa.receive();
 }
 

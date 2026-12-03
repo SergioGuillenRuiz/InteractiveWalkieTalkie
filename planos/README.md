@@ -62,9 +62,11 @@ es de **3,7 V** nominal (carga hasta 4,2 V). **Un TP4056 corriente carga a 4,2 V
 * LiPo / Li-ion → cargador **TP4056** (con protección DW01 si la celda no la lleva).
 * LiFePO4 → un cargador **específico para LiFePO4** (p. ej. módulos con CN3058). **No uses un TP4056.**
 
-La funda reserva **26 × 17 × 4,8 mm** para cualquiera de los dos. Alimentación del NodeMCU (no lo he podido comprobar sin las piezas): una
+La funda reserva **26 × 17 × 4,8 mm** para cualquiera de los dos. Alimentación del NodeMCU (calculada, no medida: no tengo las piezas): una
 LiFePO4 (2,8-3,6 V) puede ir **directa al pin 3V3**, saltándose el regulador; una Li-ion (3,0-4,2 V) por VIN **no da 3,3 V estables** con el
-AMS1117 de la placa en cuanto baja de ~4 V, y por 3V3 supera el máximo del ESP8266 (3,6 V): necesita un regulador de baja caída.
+AMS1117 de la placa (pierde ~1,1 V) en cuanto baja de ~3,8 V, y por 3V3 supera el máximo del ESP8266 (3,6 V): necesita un regulador de baja caída
+(p. ej. **MCP1700-3302**, 250 mA, a 3V3). Además, los TP4056 baratos vienen con `Rprog` = 1,2 kΩ = **1 A de carga**: cámbiala a **4,7 kΩ (≈ 255 mA)**
+para una celda de 500 mAh, y carga siempre con el equipo apagado. Cuenta completa en [`../docs/MONTAJE_ELECTRONICO.md`](../docs/MONTAJE_ELECTRONICO.md).
 
 ## Archivos
 
@@ -118,7 +120,7 @@ tabla `MODULOS` de `generar_funda.py` y ejecuta `python3 planos/generar_funda.py
 |---|---|---|
 | OLED 1,5″ 128×128 | placa 36 × 38 × 4 mm, área activa 27 × 27 mm centrada | el tamaño de la placa y que el área activa quede dentro de la ventana de 29,4 mm |
 | NodeMCU | 48,3 × 25,6 mm, 5,4 mm de grueso **sin patillas** | si tienes las patillas soldadas hacia abajo, suman ~8 mm: suelda los cables directamente a los pads o corta las patillas |
-| LoRa | 17 × 16 × 3,6 mm (tipo Ra-02/RFM95) | si es otro encapsulado, cambia `lora` |
+| LoRa | 17 × 16 × 3,6 mm (RFM95W / Ra-01H, **868/915 MHz**; no Ra-02) | si es otro encapsulado, cambia `lora` |
 | Batería | 5 × 25 × 35 mm (502535, ~500 mAh), colocada de canto | **la tuya puede ser otra**; cambia `bateria` (el generador recalcula el ancho, el alto y la franja de la antena) |
 | Cargador | 26 × 17 × 4,8 mm, USB en el extremo corto | la medida real de tu módulo y la posición/altura de su conector USB |
 | Interruptor | cuerpo 9 × 4 × 3,6 mm | el de tu interruptor deslizante; la ranura de la palanca es de 3,6 × 1,8 mm |

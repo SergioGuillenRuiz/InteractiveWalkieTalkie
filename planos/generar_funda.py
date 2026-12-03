@@ -14,7 +14,7 @@ e interruptor). Lo unico que sale al exterior son los dos cables USB (carga y pr
 deslizador y palanca del interruptor).
 
 Todas las medidas de los modulos estan en la tabla MODULOS: son las NOMINALES de los componentes genericos del BOM
-(NodeMCU Amica, OLED 1,5" SH1107, LoRa tipo Ra-02/RFM95, LiPo plana 502535, cargador tipo TP4056). Mide los tuyos con un
+(NodeMCU Amica, OLED 1,5" SH1107, LoRa SX1276 de 868/915 MHz tipo RFM95W/Ra-01H, LiPo plana 502535, cargador tipo TP4056). Mide los tuyos con un
 calibre y cambia la tabla si difieren; el resto de la funda se recalcula sola y el script avisa si algo choca.
 
 Disposicion (de la cara al fondo), todo apilado para miniaturizar:
@@ -40,7 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MODULOS = {
     "oled":    dict(w=36.0, h=38.0, t=4.0,  nota="OLED 1,5\" 128x128 (SH1107), placa completa con cristal"),
     "mcu":     dict(w=48.3, h=25.6, t=5.4,  nota="NodeMCU Amica (ESP8266) sin patillas: placa 1,6 + modulo ESP-12 3,3 + soldaduras"),
-    "lora":    dict(w=17.0, h=16.0, t=3.6,  nota="Modulo LoRa SX1276 tipo Ra-02 / RFM95"),
+    "lora":    dict(w=17.0, h=16.0, t=3.6,  nota="Modulo LoRa SX1276 868/915 MHz tipo RFM95W / Ra-01H (NO Ra-02: es de 433 MHz)"),
     "bateria": dict(w=35.0, h=25.0, t=5.2,  nota="LiPo plana 502535 (5 x 25 x 35 mm); se coloca girada (lado corto en X)"),
     "cargador": dict(w=26.0, h=17.0, t=4.8, nota="Cargador de bateria tipo TP4056 con USB (micro o C): 26 x 17 mm; el USB a ras de la pared derecha"),
     "interruptor": dict(w=9.0, h=4.0, t=3.6, nota="Interruptor deslizante de bateria (cuerpo 9 x 4 x 3,6 mm; la palanca asoma por la pared izquierda)"),

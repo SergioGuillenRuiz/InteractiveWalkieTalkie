@@ -187,6 +187,8 @@ aserciones; el ejecutable devuelve código de salida ≠ 0 si alguna falla.
 | `pairing.sim`      | Emparejamiento (pantalla *Emparejar* con un compañero virtual `pairpeer`): código de 6 dígitos igual al calculado aparte (vectores de referencia en Python), claves nuevas funcionando (lo grabado con la clave vieja deja de valer), ataques (clave que no coincide con el compromiso, clave de orden bajo, confirmación falsa o reflejada) y cancelar con códigos distintos sin cambiar la clave |
 | `game_notice.sim`  | Aviso de mensaje nuevo DENTRO de los juegos: insignia (sobre + número) en una esquina que cuenta los mensajes nuevos de la partida (no los repetidos, ACK, balizas ni paquetes del juego), `9+` a partir de 9, en Tres en raya, Tetris, Poker (a la derecha de las cartas, para no tapar las fichas), Choose4Me (pantalla estática), RefillGame y HippoRadar (solo en su ventana de chat); empieza a cero en cada partida y no sale en los menús |
 | `ttt_pair.sim`     | Tres en raya, emparejamiento: quien ya está emparejado contesta a cada HELLO del rival con su estado (así el otro también se entera), un tercer equipo no pisa la partida ni recibe respuesta, y terminada la partida ya no se contesta (radio ideal: lógica pura; con la realista, la escena H) |
+| `flash_wear.sim`   | Desgaste de la flash: cuenta los `EEPROM.commit()` que de verdad borran un sector (la placa solo borra si algún byte cambió): 3 h con la hora sin poner (≤ 6), 1 h de balizas de un compañero con la secuencia real (≤ 10) y 10 mensajes recibidos (≤ 24) |
+| `hw_faults.sim`    | Fallos de hardware: rebote de un pulsador (3 flancos en 8 ms = una pulsación), ruido de ±4 cuentas del ADC en el límite entre dos opciones del menú (la selección no salta) y botones A y B atascados desde el arranque (un solo envío más sus reintentos y balizas, sin ráfaga; responde con normalidad al soltar) |
 
 Ejecutar uno con salida detallada:
 
@@ -258,6 +260,10 @@ in <ms> battery <pct>  cambio de batería diferido (durante una espera bloqueant
 settime <epoch>        fija el reloj de pared (segundos epoch), lo persiste y sube la generación de ajuste
                        (equivale a "alguien puso la hora"; no reajusta las marcas del historial)
 reboot-cold            reinicio EN FRÍO: re-ejecuta setup() Y pone millis()=0
+beacons <id> <s> <epoch0> [batt] [gen]   el compañero #id emite una baliza cada 30 s durante <s> segundos (con su hora epoch0+t)
+seqmode real|time       números de secuencia del compañero simulado: `time` (por defecto) salta 32 por ms; `real` los
+                        incrementa de uno en uno como un equipo de verdad (para medir las escrituras de flash)
+expect commits <min> <max>   los `EEPROM.commit()` que borraron flash desde el arranque del script están entre min y max
 ```
 `reboot-cold` conserva la EEPROM (es justo lo que se quiere probar: que algo
 persista) y la batería mockeada, pero descarta los eventos diferidos pendientes
@@ -357,6 +363,11 @@ SIN cambiar la identidad: sirve para ejecutar un test con muchas secuencias (ret
 reintentos y balizas) y descubrir los que solo pasan con una combinación afortunada de tiempos
 (`for s in $(seq 1 50); do SIM_SEED=$s ./out/linux/walkie_sim --fresh scripts/x.sim; done`;
 toda la batería: `linux/seed_tests.sh [desde] [hasta] [paralelo]`).
+`SIM_MILLIS0=<n>` hace que `millis()` y `micros()` arranquen en `n` (con truncado a 32 bits, como la placa): sirve para probar
+el desbordamiento a los 24,8 y 49,7 días sin esperar (`linux/rollover_tests.sh` lo recorre con siete desfases). `SIM_M32=1` compila
+con `-m32` (`int`/`long`/`size_t` de 32 bits, como el ESP8266: el simulador de 64 bits NO desborda `unsigned long` donde la placa sí) y deja
+el ejecutable en `out/linux32/`; `run_tests.sh` y `seed_tests.sh` lo usan solos si está definida (requiere `gcc-multilib` y `g++-multilib`).
+`SIM_TRACE_EE=1` muestra qué bytes cambió cada `commit` de la EEPROM (para localizar quién desgasta la flash).
 `SIM_TRACE=1` vuelca cada línea del puerto serie por la salida de error con su instante virtual (`[  12345] ...`): en una
 escena de varios equipos es la forma de ver CUÁNDO pasó cada cosa. Como en la placa, cada equipo tiene además su
 propio `micros()` (desfasado por identidad, menos de 1 ms): dos equipos que entran en un juego en el mismo ms no

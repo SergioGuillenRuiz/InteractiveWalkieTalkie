@@ -1,0 +1,72 @@
+# ============================================================
+#  Fallos de hardware que el firmware debe aguantar sin descontrolarse:
+#   1) rebote de un pulsador (varios flancos en pocos ms al pulsar): cuenta como UNA pulsacion
+#   2) ruido del ADC del potenciometro en el limite entre dos opciones: no hace saltar la seleccion
+#   3) los dos botones mantenidos desde el arranque (un boton atascado, o el usuario con los dedos puestos): el equipo
+#      arranca, no entra solo en ningun menu y responde en cuanto se sueltan
+# ============================================================
+wait 300
+expect text Env
+
+# 1) rebote: 3 flancos de bajada en 8 ms y despues pulsacion firme. Si se contasen como pulsaciones, la 2a ya estaria
+#    DENTRO de "Enviar" (eligiendo un modo) y no se veria la lista
+pot 100
+wait 300
+in 0 morse down
+in 2 morse up
+in 4 morse down
+in 6 morse up
+in 8 morse down
+in 300 morse up
+run 700
+expect text Enviar
+print Rebote del pulsador A: una sola pulsacion
+tap finish
+wait 300
+expect text Env
+
+# 2) ruido en el limite entre "Env" y "Hist" (1024/3 = 341): la lectura baila +-4 cuentas durante 3 s y la seleccion no cambia
+pot 337
+wait 300
+in 100 pot 345
+in 200 pot 338
+in 300 pot 344
+in 400 pot 339
+in 500 pot 343
+in 600 pot 340
+in 700 pot 345
+in 800 pot 337
+in 900 pot 344
+in 1000 pot 340
+run 3000
+tap morse
+wait 400
+expect text Enviar
+print Ruido del potenciometro en el limite entre dos opciones: la seleccion no salta
+tap finish
+wait 300
+
+# 3) un boton atascado (soldadura en corto / pulsador defectuoso): el equipo no puede ponerse a emitir en bucle.
+#    Con A y B mantenidos desde el arranque y el potenciometro en "Instant" el envio ocurre UNA vez (entra solo al menu,
+#    elige el modo y envia) y se queda en la pantalla de resultado esperando a que se suelte el boton
+pot 340
+morse down
+finish down
+reboot
+radio mark
+run 60000
+expect text Enviado
+expect tx 1 12
+print Boton atascado: 1 mensaje + sus reintentos + balizas, sin rafaga
+morse up
+finish up
+wait 1000
+tap finish
+wait 600
+expect text Env
+pot 100
+wait 300
+tap morse
+wait 400
+expect text Enviar
+print Tras soltar los botones responde con normalidad

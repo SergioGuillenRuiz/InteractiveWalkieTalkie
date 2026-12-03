@@ -477,7 +477,7 @@ void Chat_tick() {
   bool radioOn = !Lora_isAsleep() && !Lora_rangeMode();
   // (Escuchar antes de hablar: si entra una trama o hay un paquete sin leer, la baliza espera unos ms
   //  en vez de destruirlo; g_beaconDue no se toca y se reintenta en la siguiente vuelta.)
-  if (radioOn && !txDone && (int32_t)(now - g_beaconDue) >= 0 && !Lora_busy()) {
+  if (radioOn && !txDone && timeReached(now, g_beaconDue) && !Lora_busy()) {
     sendBeacon();
     g_beaconDue = now + nextBeaconDelay();
     txDone = true;
@@ -507,7 +507,7 @@ void Chat_tick() {
   // Reintentos de los mensajes sin confirmar.
   for (int i = 0; i < OB_SLOTS; i++) {
     if (g_out[i].state == 0 || !radioOn) continue;
-    if (now < g_out[i].nextAt) continue;
+    if (!timeReached(now, g_out[i].nextAt)) continue;
     if (txDone || Lora_busy()) break;     // ya se emitio en esta vuelta / entra algo: el reintento espera a la siguiente
     if (g_out[i].retries < MSG_RETRY_MAX) {
       if (g_out[i].state == OB_DOODLE) txDoodle(g_out[i].msgId, g_out[i].doodle);

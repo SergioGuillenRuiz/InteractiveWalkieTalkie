@@ -1,0 +1,39 @@
+# ============================================================
+#  Desgaste de la flash. Cada EEPROM.commit() con cambios borra un sector de 4 KB del ESP8266 (la flash aguanta del
+#  orden de 10 000-100 000 borrados y todas las regiones comparten el mismo sector). Si algo escribiera en cada baliza o en cada
+#  vuelta del bucle, la placa se quedaria sin flash en dias. Aqui: una hora entera con la pareja emitiendo su baliza (con su
+#  hora) cada 30 s y el equipo sin tocar, y luego diez mensajes recibidos (los guarda el historial).
+# ============================================================
+wait 300
+expect serial Equipo #137
+
+# 0) Tres horas encendido, sin hora fijada y sin pareja: tras el formateo inicial (6 borrados en un equipo recien flasheado) no se escribe nada.
+#    (Antes se guardaba cada 30 min el "tiempo encendido" como si fuera la hora: 48 borrados al dia para nada.)
+ff 10800000
+wait 100
+expect commits 0 6
+print Flash: tres horas sin hora fijada: ni un borrado de mas
+
+# 1) Una hora de reposo con la pareja en alcance (balizas numeradas de 1 en 1, como un companero real): solo se persiste la hora
+#    (al adoptarla y cada 30 min)
+seqmode real
+beacons 50 3600 1700000000 80 1
+expect commits 0 10
+print Flash: una hora en reposo con balizas: pocos borrados de sector
+
+# 2) Diez mensajes recibidos (uno cada 10 s): ~1 borrado por mensaje (historial) mas el de la baliza/hora
+run 500
+in 0 chatmsg 50 1 uno
+in 10000 chatmsg 50 2 dos
+in 20000 chatmsg 50 3 tres
+in 30000 chatmsg 50 4 cuatro
+in 40000 chatmsg 50 5 cinco
+in 50000 chatmsg 50 6 seis
+in 60000 chatmsg 50 7 siete
+in 70000 chatmsg 50 8 ocho
+in 80000 chatmsg 50 9 nueve
+in 90000 chatmsg 50 10 diez
+run 95000
+expect serial Guardado:      # (no se exige cada mensaje: uno puede caer justo mientras el equipo emite y se pierde; lo que se mide son los borrados)
+expect commits 0 24
+print Flash: diez mensajes recibidos: del orden de uno o dos borrados por mensaje

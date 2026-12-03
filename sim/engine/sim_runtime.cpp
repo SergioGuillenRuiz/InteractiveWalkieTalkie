@@ -153,7 +153,16 @@ void serialClear() { g_serial.clear(); }
 // ---------------------------------------------------------------------------
 // Tiempo (Arduino)
 // ---------------------------------------------------------------------------
-unsigned long millis() { return g_now; }
+// SIM_MILLIS0=<n> (decimal o 0x..): desplaza lo que ve el FIRMWARE como millis()/micros() (el reloj interno del simulador, los
+// eventos y los tiempos de los scripts no cambian). Sirve para arrancar a pocos segundos del desbordamiento de 32 bits (millis a los
+// 49,7 dias, micros a los 71,6 min) o del paso por 2^31, y comprobar que ninguna cuenta de tiempo depende de no haber dado la vuelta.
+// Un reinicio en frio (reboot-cold) vuelve a 0, como la placa real.
+static uint32_t g_millisOffset = [] {
+    const char *e = getenv("SIM_MILLIS0");
+    return e ? (uint32_t)strtoul(e, nullptr, 0) : 0u;
+}();
+namespace sim { void setMillisOffset(uint32_t v) { g_millisOffset = v; } }
+unsigned long millis() { return (unsigned long)(uint32_t)(g_now + g_millisOffset); }
 // Cada placa real tiene su propio micros() (desde que arranco): dos equipos NO leen el mismo valor. El simulador los
 // desfasa por identidad (<1 ms, sin romper micros()/1000 == millis()), asi codigo como randomSeed(analogRead ^ micros())
 // no da la misma semilla a dos equipos que entran en un juego en el mismo ms.
@@ -161,7 +170,7 @@ static const unsigned long g_microOffset = [] {
     const char *e = getenv("SIM_CHIPID");
     return e ? (unsigned long)((strtoul(e, nullptr, 0) * 7919ul) % 1000ul) : 0ul;
 }();
-unsigned long micros() { return (unsigned long)g_now * 1000UL + g_microOffset; }
+unsigned long micros() { return (unsigned long)(uint32_t)((uint32_t)(g_now + g_millisOffset) * 1000u + (uint32_t)g_microOffset); }
 void delay(unsigned long ms) { sim::advance((uint32_t)ms); }
 void delayMicroseconds(unsigned int us) { sim::advance(us / 1000u); }
 void yield() { sim::applyDue(); }
@@ -218,12 +227,16 @@ uint8_t SPIClass::transfer(uint8_t data) { return sx::spiTransfer(data); }
 namespace {
 std::string g_eePath = "sim_eeprom.bin";
 std::vector<uint8_t> g_ee;
+bool g_eeDirty = false;          // como la EEPROM del ESP8266: commit() solo borra/escribe el sector de flash si algun byte CAMBIO
+unsigned g_eeCommits = 0;        // borrados de sector de la flash desde que arranco el simulador (la flash aguanta ~10 000-100 000)
 }
+namespace sim { unsigned eepromCommits() { return g_eeCommits; } }
 
 void EEPROMClass::setBackingFile(const char *path) { g_eePath = path ? path : "sim_eeprom.bin"; }
 
 void EEPROMClass::begin(size_t size) {
     g_ee.assign(size, 0xFF);   // flash sin escribir = 0xFF
+    g_eeDirty = false;
     FILE *f = fopen(g_eePath.c_str(), "rb");
     if (f) {
         std::vector<uint8_t> tmp(size);
@@ -238,9 +251,20 @@ uint8_t EEPROMClass::read(int address) {
 }
 void EEPROMClass::write(int address, uint8_t value) {
     if (address < 0 || (size_t)address >= g_ee.size()) return;
-    g_ee[address] = value;
+    if (g_ee[address] != value) { g_ee[address] = value; g_eeDirty = true; }
 }
 bool EEPROMClass::commit() {
+    if (!g_eeDirty) return true;       // nada cambio: el core del ESP8266 tampoco toca la flash
+    g_eeDirty = false;
+    g_eeCommits++;
+    if (getenv("SIM_TRACE_EE")) {      // SIM_TRACE_EE=1: que bytes cambio cada commit (para localizar quien desgasta la flash)
+        static std::vector<uint8_t> prev;
+        FILE *pf = fopen(g_eePath.c_str(), "rb"); std::vector<uint8_t> old(g_ee.size(), 0xFF);
+        if (pf) { size_t n = fread(old.data(), 1, old.size(), pf); (void)n; fclose(pf); }
+        int lo = -1, hi = -1, cnt = 0;
+        for (size_t i = 0; i < g_ee.size(); i++) if (g_ee[i] != old[i]) { if (lo < 0) lo = (int)i; hi = (int)i; cnt++; }
+        fprintf(stderr, "[%7u] [EEPROM] commit #%u: %d bytes cambian, direcciones %d..%d\n", (unsigned)g_now, g_eeCommits, cnt, lo, hi);
+    }
     FILE *f = fopen(g_eePath.c_str(), "wb");
     if (!f) {
         // Sin fichero no hay persistencia: avisar (una vez) en vez de perder datos en silencio.

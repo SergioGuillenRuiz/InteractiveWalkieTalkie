@@ -12,7 +12,9 @@ set -euo pipefail
 LNX="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SIM="$(dirname "$LNX")"
 ROOT="$(dirname "$SIM")"
-OUT="$SIM/out/linux"
+# SIM_M32=1: compila en 32 bits (ILP32, como el ESP8266: unsigned long = 32 bits). Con 64 bits "unsigned long" no se desborda donde
+# lo hace la placa, asi que un fallo de vuelta de millis() (49,7 dias) o de signo (2^31) pasaria desapercibido. Necesita gcc-multilib.
+if [[ "${SIM_M32:-0}" == 1 ]]; then OUT="$SIM/out/linux32"; M32=(-m32); else OUT="$SIM/out/linux"; M32=(); fi
 OBJ="$OUT/obj"
 EXE="$OUT/walkie_sim"
 
@@ -33,8 +35,8 @@ mkdir -p "$OBJ"
 
 INC=(-I"$LNX" -I"$SIM/arduino" -I"$SIM/vendor/gfx" -I"$SIM/vendor/aes" -I"$SIM/vendor/lora" -I"$SIM/engine" -I"$ROOT/include")
 DEFS=(-DARDUINO=100 -DCBC=1 -DAES128=1)
-CXXFLAGS=(-std=c++17 -O2 -w "${DEFS[@]}" "${INC[@]}")
-CFLAGS=(-O2 -w "${DEFS[@]}" "${INC[@]}")
+CXXFLAGS=(-std=c++17 -O2 -w "${M32[@]}" "${DEFS[@]}" "${INC[@]}")
+CFLAGS=(-O2 -w "${M32[@]}" "${DEFS[@]}" "${INC[@]}")
 
 SRCS=(
   "$ROOT"/src/*.cpp
@@ -83,5 +85,5 @@ if (( fail )); then
   exit 1
 fi
 
-"$CXX" "${OBJS[@]}" -o "$EXE" -lpthread || { echo "[build] BUILD FAILED (enlazado)"; exit 1; }
+"$CXX" "${M32[@]}" "${OBJS[@]}" -o "$EXE" -lpthread || { echo "[build] BUILD FAILED (enlazado)"; exit 1; }
 echo "[build] OK -> $EXE"

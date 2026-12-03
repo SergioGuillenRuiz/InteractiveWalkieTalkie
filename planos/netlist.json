@@ -1,0 +1,69 @@
+{
+  "_nota": "Netlist de referencia del montaje (una sola fuente de verdad). tools/verificar_hardware.py la contrasta con include/Config.h, el README, la guia de primer arranque y el esquema Wokwi. Las redes son etiquetas de la placa NodeMCU Amica (ESP8266 ESP-12E).",
+  "placa": "NodeMCU Amica (ESP8266 ESP-12E, regulador AMS1117 y divisor de A0 incluidos)",
+  "partes": {
+    "lora": {
+      "descripcion": "Modulo LoRa SX1276 de 868/915 MHz (RFM95W o Ra-01H). NO sirve la Ra-02 / SX1278 (433 MHz)",
+      "banda_MHz": [862, 1020],
+      "tension_max_V": 3.7,
+      "pines": {"VCC": "3V3", "GND": "GND", "NSS": "D8", "RESET": "D0", "DIO0": "D1", "SCK": "D5", "MISO": "D6", "MOSI": "D7"},
+      "sin_conectar": ["DIO1", "DIO2", "DIO3", "DIO4", "DIO5"],
+      "antena": "ANT a la antena interna (muelle o FPC de 868 MHz) ANTES de alimentar"
+    },
+    "oled": {
+      "descripcion": "OLED 1,5 pulgadas 128x128 con controlador SH1107, I2C, direccion 0x3C",
+      "tension_max_V": 3.6,
+      "pines": {"VCC": "3V3", "GND": "GND", "SDA": "D4", "SCL": "RX"}
+    },
+    "boton_a": {
+      "descripcion": "Pulsador tactil A (Morse): a masa al pulsar, pull-up interno",
+      "pines": {"1": "D2", "2": "GND"}
+    },
+    "boton_b": {
+      "descripcion": "Pulsador tactil B (Finish): a masa al pulsar; GPIO0 = modo de carga si se mantiene al arrancar",
+      "pines": {"1": "D3", "2": "GND"}
+    },
+    "potenciometro": {
+      "descripcion": "Potenciometro deslizante lineal (B) de 10 kohm entre 3V3 y masa; el cursor al unico ADC",
+      "pines": {"VCC": "3V3", "GND": "GND", "SIG": "A0"}
+    }
+  },
+  "configuracion": {
+    "PIN_LORA_NSS": ["lora", "NSS"],
+    "PIN_LORA_RST": ["lora", "RESET"],
+    "PIN_LORA_DIO0": ["lora", "DIO0"],
+    "PIN_MORSE_BUTTON": ["boton_a", "1"],
+    "PIN_FINISH_BUTTON": ["boton_b", "1"],
+    "OLED_SDA": ["oled", "SDA"],
+    "OLED_SCL": ["oled", "SCL"]
+  },
+  "alimentacion": {
+    "_nota": "La bateria es una decision pendiente (ver planos/README.md). Se evalua cada combinacion quimica + camino de alimentacion.",
+    "quimicas": {
+      "LiFePO4 (3,2 V nominal)": {"V_max": 3.65, "V_nom": 3.2, "V_min": 2.8, "cargador": "especifico LiFePO4 (CN3058 o similar, 3,65 V)"},
+      "LiPo / Li-ion (3,7 V nominal)": {"V_max": 4.2, "V_nom": 3.7, "V_min": 3.0, "cargador": "TP4056 con proteccion DW01 (4,2 V)"}
+    },
+    "caminos": {
+      "bateria -> interruptor -> pin 3V3": {"destino": "3V3", "dropout_V": 0.0, "i_max_mA": 800},
+      "bateria -> interruptor -> pin VIN (AMS1117)": {"destino": "VIN", "dropout_V": 1.1, "i_max_mA": 800},
+      "bateria -> interruptor -> regulador de baja caida (MCP1700-3302) -> pin 3V3": {"destino": "3V3", "dropout_V": 0.18, "i_max_mA": 250}
+    },
+    "limites": {
+      "esp8266_V_min": 2.7,
+      "esp8266_V_max": 3.6,
+      "nota_V_min": "2,5 V es el minimo del chip, pero la flash SPI del modulo pide ~2,7 V",
+      "sx1276_V_min": 1.8,
+      "sx1276_V_max": 3.7
+    }
+  },
+  "consumos_tipicos_mA": {
+    "_nota": "Valores tipicos de hoja de datos; el consumo real hay que medirlo en la placa.",
+    "esp8266_activo_wifi_off": 18,
+    "esp8266_light_sleep": 1,
+    "oled_encendido": 20,
+    "lora_rx": 11,
+    "lora_tx_17dBm": 90,
+    "lora_tx_20dBm": 120,
+    "ams1117_reposo": 5
+  }
+}

@@ -114,7 +114,15 @@ static uint32_t lastTxSeq() {
 }
 static uint32_t g_peerSeqBase = 1;
 static std::map<uint32_t, uint32_t> g_peerSeqAt;
-static uint32_t peerSeq(uint32_t at) { uint32_t k = g_peerSeqAt[at]++; return g_peerSeqBase + at * 32u + (k & 31u); }
+// El companero simulado numera sus tramas con el tiempo (base + ms * 32): asi nunca repite un numero tras un reinicio, pero salta miles
+// de numeros entre paquetes. Un companero real suma 1 por paquete. "seqmode real" lo imita (para medir el desgaste de la flash, que
+// guarda el contador cada SEQ_CHUNK = 4096 numeros); "seqmode time" vuelve al modo por tiempo.
+static bool g_seqReal = false;
+static uint32_t g_seqRealNext = 0;
+static uint32_t peerSeq(uint32_t at) {
+    if (g_seqReal) { if (g_seqRealNext == 0) g_seqRealNext = g_peerSeqBase + sim::now() * 32u + 64u; return g_seqRealNext++; }
+    uint32_t k = g_peerSeqAt[at]++; return g_peerSeqBase + at * 32u + (k & 31u);
+}
 static String peerEncrypt(const String &plain, uint32_t at = 0xFFFFFFFFu) {
     if (at == 0xFFFFFFFFu) at = sim::now();
     return SimpleCrypto_encryptAs(plain, PEER_ID, peerSeq(at));
@@ -672,6 +680,17 @@ static void execLine(const std::string &raw) {
         if (!(is >> ms)) { scriptError("blind necesita los ms a avanzar"); return; }
         sim::advance(ms);
     }
+    else if (cmd == "seqmode") { std::string m; is >> m; g_seqReal = (m == "real"); g_seqRealNext = 0; }
+    else if (cmd == "beacons") {    // beacons <peerId> <segundos> <epoch0> [batt] [gen]: el companero emite una baliza cada 30 s (con su hora) durante ese tiempo
+        int peer = 0, secs = 0, batt = 100, gen = 0; long ep = 0;
+        if (!(is >> peer >> secs >> ep)) { scriptError("beacons necesita: <peerId> <segundos> <epoch0> [batt] [gen]"); return; }
+        is >> batt >> gen;
+        for (int t = 0; t < secs; t += 30) {
+            simLoraInject(buildBeacon(peer, ep + t, batt, (batt <= 15) ? 1 : 0, gen));
+            fastForward(30000);
+        }
+        printf("  %d s de balizas de #%d (cada 30 s)\n", secs, peer);
+    }
     else if (cmd == "ff") { uint32_t ms = 0; if (!(is >> ms)) { scriptError("ff necesita los ms a avanzar"); return; } fastForward(ms); }
     else if (cmd == "in") {
         uint32_t off = 0; std::string what;
@@ -782,7 +801,7 @@ static void execLine(const std::string &raw) {
     else if (cmd == "beaconsoon") { Chat_beaconSoon(); }   // el equipo se anuncia "ya" (como al volver del radar o poner la hora)
     else if (cmd == "reboot") { setup(); }
     else if (cmd == "splash") { Anim_bootSplash(); }      // saludo de arranque (en la placa se lanza solo al encender)
-    else if (cmd == "reboot-cold") { peerColdReboot(); sim::resetClock(); setup(); printf("  reboot en frio (millis=0)\n"); }
+    else if (cmd == "reboot-cold") { peerColdReboot(); sim::resetClock(); sim::setMillisOffset(0); setup(); printf("  reboot en frio (millis=0)\n"); }
     else if (cmd == "battery") { int pct; if (!(is >> pct)) { scriptError("battery necesita un % 0-100"); return; } sim::setBatteryRaw(pct * 1023 / 100); printf("  bateria = %d%%\n", pct); }
     else if (cmd == "settime") { long ep = 0; if (!(is >> ep)) { scriptError("settime necesita segundos epoch"); return; } Clock_set((uint32_t)ep); printf("  reloj fijado a %ld (gen %d)\n", ep, (int)Clock_gen()); }
     else if (cmd == "presence") {   // baliza de un peer: presence <peerId> [epoch] [batt] [gen]
@@ -987,6 +1006,12 @@ static void execLine(const std::string &raw) {
             }
             bool ok = (op == "=") ? (n == want) : (op == ">=") ? (n >= want) : (n <= want);
             check(ok, "radio: tramas " + what + " desde la marca " + op + " " + std::to_string(want) + " (son " + std::to_string(n) + ")");
+        }
+        else if (sub == "commits") {   // expect commits <min> <max>: borrados de sector de flash (EEPROM.commit con cambios) desde el arranque
+            unsigned mn = 0, mx = 0;
+            if (!(is >> mn >> mx)) { scriptError("expect commits necesita: <min> <max>"); return; }
+            unsigned n = sim::eepromCommits();
+            check(n >= mn && n <= mx, "flash: " + std::to_string(n) + " borrados de sector desde el arranque (cota " + std::to_string(mn) + ".." + std::to_string(mx) + ")");
         }
         else if (sub == "tx") {        // expect tx <min> <max>: tramas emitidas desde "radio mark"
             int mn = 0, mx = 0;

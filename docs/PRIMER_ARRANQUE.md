@@ -12,6 +12,9 @@ pantalla de **Diagnóstico** y un aviso de arranque si el chip LoRa no contesta:
 3. **Primero solo por USB, sin batería.** Si vas a usar batería, lee antes la advertencia de química de
    [`planos/README.md`](../planos/README.md): *"3,2 V LiPo" casi seguro es LiFePO4 y un TP4056 la sobrecarga*.
 4. **No mantengas pulsado B** (GPIO0) al encender o al pulsar *reset*: entra en modo de carga y no arranca el programa.
+5. **Módulo LoRa de 868/915 MHz** (RFM95W / Ra-01H), no un Ra-02 de 433 MHz: los dos dan `0x12` en el diagnóstico, así que el software no lo detecta.
+6. Todo el detalle de alimentación y pines de arranque (SDA alto, NSS sin pull-up), y las medidas con multímetro, en
+   [`MONTAJE_ELECTRONICO.md`](MONTAJE_ELECTRONICO.md).
 
 ## 1. Compilar y cargar
 

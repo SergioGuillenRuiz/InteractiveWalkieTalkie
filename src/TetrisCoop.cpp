@@ -282,10 +282,10 @@ static void botStep(Piece &me, Piece *partner, Bot &b, unsigned long &fallAt) {
     if (!collides(d, partner)) { me.y = d.y; return; }
   }
   // 3. ya colocado: bajar una celda a ritmo tranquilo; al apoyarse en pila/suelo, fijar
-  if (millis() >= b.dropAt) {
+  if (timeReached(millis(), b.dropAt)) {
     Piece t = me; t.y++;
     if (!collides(t, partner)) me.y = t.y;
-    else if (collides(t, NULL)) fallAt = 0;
+    else if (collides(t, NULL)) fallAt = millis();
     b.dropAt = millis() + 220;
   }
 }
@@ -394,15 +394,15 @@ static void decodeInput(const String &s) {
 
 // El host aplica el input del companero a P2 (como hace el jugador con P1).
 static void applyRemoteToP2(unsigned long now) {
-  static unsigned long mvAt = 0;
+  static unsigned long mvLast = 0;
   int pend = (remoteRot - appliedRot) & 0xFF;
   for (int r = 0; r < pend && r < 4; r++) { Piece t = P2; t.rot = (P2.rot + 1) % 4; if (!collides(t, &P1)) P2.rot = t.rot; }
   appliedRot = remoteRot;
-  if (now >= mvAt && P2.x != remoteTargetX && P2.alive) {
+  if (now - mvLast >= 80 && P2.x != remoteTargetX && P2.alive) {
     int dir = remoteTargetX > P2.x ? 1 : -1; Piece t = P2; t.x += dir; if (!collides(t, &P1)) P2.x = t.x;
-    mvAt = now + 80;
+    mvLast = now;
   }
-  if (((remoteDrop - appliedDrop) & 0xFF) && P2.alive) { dropTo(P2, &P1); p2FallAt = 0; appliedDrop = remoteDrop; }
+  if (((remoteDrop - appliedDrop) & 0xFF) && P2.alive) { dropTo(P2, &P1); p2FallAt = millis(); appliedDrop = remoteDrop; }
 }
 
 // Lobby: el host anuncia, el cliente busca. true = conectados.
@@ -518,7 +518,7 @@ static void resetBoard() {
 static int playerControl(unsigned long now) {
   static unsigned long bHoldStart = 0;
   // movimiento horizontal con el pote (una celda cada 90 ms)
-  if (now >= p1MoveAt) {
+  if (timeReached(now, p1MoveAt)) {
     int targetX = map(getPotValue(BW - 1), 0, BW - 1, 0, BW - 4);   // col objetivo de la caja
     if (targetX != P1.x && P1.alive) {
       int dir = targetX > P1.x ? 1 : -1;
@@ -539,7 +539,7 @@ static int playerControl(unsigned long now) {
   if (!b && pb) {                                   // soltar B
     if (now - bHoldStart < 500 && P1.alive) {       // toque corto -> caida rapida
       dropTo(P1, &P2);
-      p1FallAt = 0;
+      p1FallAt = millis();
     }
   }
   if (b && (now - bHoldStart > 800)) return 1;      // mantener B -> salir
@@ -587,14 +587,14 @@ void startTetrisCoop() {
       else backgroundTick();
       now = millis();
 
-      if (twoBots) { if (P1.alive && now >= bot1ActAt) { botStep(P1, &P2, botA, p1FallAt); bot1ActAt = now + 90; } }
+      if (twoBots) { if (P1.alive && timeReached(now, bot1ActAt)) { botStep(P1, &P2, botA, p1FallAt); bot1ActAt = now + 90; } }
       else if (playerControl(now) == 1) { if (host) tcQuit(); mainState = STATE_IDLE; Display_clear(); return; }
 
-      if (p2isBot && P2.alive && now >= botActAt) { botStep(P2, &P1, botB, p2FallAt); botActAt = now + 90; }
+      if (p2isBot && P2.alive && timeReached(now, botActAt)) { botStep(P2, &P1, botB, p2FallAt); botActAt = now + 90; }
       if (host) applyRemoteToP2(now);
 
-      if (P1.alive && now >= p1FallAt) { if (gravityStep(P1, &P2, over, 1)) botA.planned = false; p1FallAt = now + gravMs; }
-      if (P2.alive && now >= p2FallAt) { if (gravityStep(P2, &P1, over, 5)) botB.planned = false; p2FallAt = now + gravMs; }
+      if (P1.alive && timeReached(now, p1FallAt)) { if (gravityStep(P1, &P2, over, 1)) botA.planned = false; p1FallAt = now + gravMs; }
+      if (P2.alive && timeReached(now, p2FallAt)) { if (gravityStep(P2, &P1, over, 5)) botB.planned = false; p2FallAt = now + gravMs; }
 
       if (host && now - lastBcast > TETRIS_STATE_MS && !Lora_busy()) { tcSend(encodeState(over)); lastBcast = now; }
 

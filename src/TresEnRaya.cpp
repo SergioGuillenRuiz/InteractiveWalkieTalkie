@@ -176,7 +176,7 @@ void startTresEnRaya() {
         replyPending = true; replyAt = now + REPLY_MIN_MS + random(REPLY_JITTER_MS + 1);
       }
     }
-    if (replyPending && (long)(now - replyAt) >= 0 && !Lora_busy()) {
+    if (replyPending && timeReached(now, replyAt) && !Lora_busy()) {
       replyPending = false;
       if (!over) { sendState(); lastResend = now; }
     }

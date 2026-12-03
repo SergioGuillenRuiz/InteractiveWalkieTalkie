@@ -353,7 +353,7 @@ void startPairing() {
   g_state = PS_SEARCH; g_active = true;
   Serial.println("[Pair] buscando al otro equipo");
 
-  unsigned long t0 = millis(), nextTx = 0, doneAt = 0;
+  unsigned long t0 = millis(), nextTx = t0, doneAt = 0;   // (nextTx = t0, no 0: (long)(now - 0) es negativo pasados 24,8 dias encendido y no emitiria nunca)
   int idx = 0;
   bool pa = false, pb = false;
   const char *abortMsg = nullptr;
@@ -363,7 +363,7 @@ void startPairing() {
     backgroundTick(false);
 
     // Emitir la siguiente trama cada 500-800 ms (con el canal libre)
-    if ((long)(now - nextTx) >= 0 && !Lora_busy()) {
+    if (timeReached(now, nextTx) && !Lora_busy()) {
       sendNext(idx);
       nextTx = now + 500 + random(300);
     }

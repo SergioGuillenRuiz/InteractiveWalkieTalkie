@@ -9,10 +9,11 @@ que se mandan mensajes cifrados por radio, sin móvil ni internet. Versión del 
 * **Juegos:** Tetris cooperativo, Poker, Tres en raya… y un radar para localizar al otro equipo.
 * **Seguridad:** cada pareja de equipos tiene su propia clave (emparejamiento), con mensajes cifrados y autenticados.
 
-> **Estado.** Todo lo descrito aquí está verificado en el **simulador** (`sim/`, 51 suites de tests con la radio y el
-> chip modelados). El firmware **compila para el ESP8266** (placa `nodemcuv2`; ~442 KB de flash y ~38 KB de RAM estática),
+> **Estado.** Todo lo descrito aquí está verificado en el **simulador** (`sim/`, 53 suites de tests con la radio y el
+> chip modelados). El firmware **compila para el ESP8266** (placa `nodemcuv2`; ~442 KB de flash y ~48 KB de RAM estática de 80),
 > pero **aún no se ha probado en la placa real**. Para el primer arranque sigue la lista de
-> [`docs/PRIMER_ARRANQUE.md`](docs/PRIMER_ARRANQUE.md) (incluye una pantalla de **Diagnóstico** y un aviso si el chip LoRa no contesta);
+> [`docs/PRIMER_ARRANQUE.md`](docs/PRIMER_ARRANQUE.md) (incluye una pantalla de **Diagnóstico** y un aviso si el chip LoRa no contesta) y
+> el cableado y la alimentación en [`docs/MONTAJE_ELECTRONICO.md`](docs/MONTAJE_ELECTRONICO.md);
 > la hoja de ruta, los riesgos y las decisiones pendientes están en [`path.md`](path.md).
 
 ## Índice
@@ -74,6 +75,10 @@ Los pines están en [`include/Config.h`](include/Config.h). Con una placa NodeMC
 | Potenciómetro | A0 | A0 | el único ADC del ESP8266 |
 
 **Antena:** conecta siempre la antena **antes** de encender el equipo; emitir sin ella puede dañar el módulo LoRa.
+
+El esquema completo con la alimentación (cargador, regulador según la química de la batería), los pines de arranque del ESP8266 y la
+lista de medidas que debes hacer con un multímetro están en [`docs/MONTAJE_ELECTRONICO.md`](docs/MONTAJE_ELECTRONICO.md).
+**El módulo LoRa debe ser de 868/915 MHz** (RFM95W o Ra-01H): un Ra-02 (433 MHz) también contesta al diagnóstico, pero apenas alcanza.
 
 ### Compilar y cargar el firmware
 
@@ -261,7 +266,7 @@ half-duplex y colisiones; cifrado AES real), y permite tanto un **modo interacti
 
 ```bash
 cd sim/linux
-./run_tests.sh           # compila y ejecuta toda la batería de tests (51 suites)
+./run_tests.sh           # compila y ejecuta toda la batería de tests (53 suites)
 ./seed_tests.sh 1 50     # la misma batería con 50 secuencias aleatorias (descubre tests que dependen de la suerte)
 ./net_test.sh            # pruebas con varios equipos a la vez sobre el "aire" compartido (11 escenas, incluidas partidas
                          # de 3 en raya, Tetris y HippoRadar entre dos firmwares reales y el emparejamiento)

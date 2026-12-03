@@ -3,6 +3,11 @@
 
 #include <Arduino.h>
 
+// ¿Ha llegado ya el instante t? Correcto aunque millis() dé la vuelta (cada 49,7 días) o pase de 2^31 (a los 24,8): se compara la DIFERENCIA
+// con signo, no los dos valores. Solo vale para instantes armados como "ahora + espera" (espera < 24,8 días): un instante guardado como
+// 0 se leería como "futuro" en cuanto millis() pasase de 2^31, así que para "ya" se guarda millis(), no 0.
+inline bool timeReached(uint32_t now, uint32_t t) { return (int32_t)(now - t) >= 0; }
+
 // ============================================================
 // Configuración general del proyecto
 // ============================================================
@@ -110,6 +115,10 @@
 //    pings del otro y con el bucle colgado esperando a que acabase cada emision.
 //  - Tetris 2J: el anfitrion difunde el estado cada TETRIS_STATE_MS (118 ms: ~35 %) y el invitado envia su
 //    entrada cada TETRIS_INPUT_MS (72 ms: ~26 %). Antes 302 ms cada 280 ms (108 %) y 118 ms cada 200 ms.
+// Potencia de emision del radar (dBm, 2..20). +20 dBm activa el modo de alta potencia del SX1276 (~120 mA de pico), que el fabricante
+// admite con una ocupacion del canal <= 1 %, y el radar ocupa ~34 %: es para sesiones cortas (buscar al companero), no para dejarlo
+// puesto. Con 17 se pierden 3 dB de alcance pero el modulo y la bateria trabajan mucho mas tranquilos.
+#define RADAR_TX_DBM          20
 #define RADAR_PING_MS         1200UL
 #define RADAR_PING_JITTER_MS  300UL
 //  - HippoRadar y el chat: el radar va en largo alcance (SF10) y en SF10 no se oye el chat (SF7). Para no quedar

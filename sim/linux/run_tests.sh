@@ -7,7 +7,7 @@ set -uo pipefail
 
 LNX="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SIM="$(dirname "$LNX")"
-EXE="$SIM/out/linux/walkie_sim"
+EXE="$SIM/out/$([[ "${SIM_M32:-0}" == 1 ]] && echo linux32 || echo linux)/walkie_sim"
 
 "$LNX/build.sh" || exit 1
 

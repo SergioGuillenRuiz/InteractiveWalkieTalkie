@@ -20,6 +20,8 @@ enum EvKind { EV_POT = 0, EV_MORSE = 1, EV_FINISH = 2, EV_INJECT = 3, EV_BATTERY
 // --- Reloj virtual ---
 uint32_t now();                 // millis() virtuales
 long long lockMs();             // reloj comun del modo sincronizado (ms completados desde el arranque; no se reinicia con reboot-cold)
+unsigned eepromCommits();           // commits de EEPROM que tocaron la flash (solo cuentan si algun byte cambio)
+void setMillisOffset(uint32_t v);   // desplazamiento de millis()/micros() visto por el firmware (SIM_MILLIS0; 0 tras un reinicio en frio)
 void advance(uint32_t ms);      // avanza el reloj (lo usa delay()); aplica eventos
 void setDeadline(uint32_t absMs);
 void clearDeadline();

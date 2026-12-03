@@ -245,8 +245,8 @@ void startHippoRadar() {
 
     // ventana de chat: cada RADAR_CHAT_EVERY_MS la radio vuelve a SF7 un rato para atender el chat (no se emiten pings
     // en ella). Se espera a que no haya una trama a medias para no cortarla.
-    if (!chatWin && now >= nextWin && !Lora_busy()) { Lora_setRangeMode(false); chatWin = true; winEnd = millis() + RADAR_CHAT_WINDOW_MS; Serial.println("[Radar] ventana de chat abierta (SF7)"); }
-    else if (chatWin && now >= winEnd && (!Lora_busy() || now >= winEnd + 600)) {
+    if (!chatWin && timeReached(now, nextWin) && !Lora_busy()) { Lora_setRangeMode(false); chatWin = true; winEnd = millis() + RADAR_CHAT_WINDOW_MS; Serial.println("[Radar] ventana de chat abierta (SF7)"); }
+    else if (chatWin && timeReached(now, winEnd) && (!Lora_busy() || timeReached(now, winEnd + 600))) {
       Lora_setRangeMode(true); Serial.println("[Radar] ventana de chat cerrada (SF10)"); chatWin = false; nextWin = millis() + RADAR_CHAT_EVERY_MS;
       // Primer ping tras la ventana: el receptor acaba de reiniciarse y necesita unos simbolos escuchando para ver una trama
       // ya empezada (sin ellos, "escuchar antes de hablar" no ve nada y se pisa al otro equipo). Ademas las ventanas de los
@@ -255,7 +255,7 @@ void startHippoRadar() {
     }
 
     // radio: pings frecuentes para reaccionar al girar
-    if (!chatWin && now >= nextPing && !Lora_busy()) { sendPing(); nextPing = now + RADAR_PING_MS + (unsigned long)random(RADAR_PING_JITTER_MS + 1); }
+    if (!chatWin && timeReached(now, nextPing) && !Lora_busy()) { sendPing(); nextPing = now + RADAR_PING_MS + (unsigned long)random(RADAR_PING_JITTER_MS + 1); }
     rxTick();
     if (now - lastHeard > RADAR_LINK_LOST_MS) haveLink = false;
     if (haveLink) distM = estDistance(rssiEMA);

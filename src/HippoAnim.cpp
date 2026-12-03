@@ -50,7 +50,7 @@ bool animateHippo() {
   if (s_behaviorAt == 0) s_behaviorAt = now + 5000UL + (unsigned long)random(0, 4000);
 
   if (s_react && !seq) { seq = POP; seqLen = N_OF(POP); seqPos = 0; s_react = false; lastFrame = 0; }
-  else if (!seq && now >= s_behaviorAt) {          // un numerito espontaneo: salto o temblor
+  else if (!seq && timeReached(now, s_behaviorAt)) {          // un numerito espontaneo: salto o temblor
     if (random(0, 3) == 0) { seq = WIGGLE; seqLen = N_OF(WIGGLE); }
     else                   { seq = HOP;    seqLen = N_OF(HOP); }
     seqPos = 0; lastFrame = 0;

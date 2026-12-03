@@ -129,6 +129,7 @@ int32_t Clock_syncFromPeer(uint32_t peerEpoch, uint8_t peerGen) {
 }
 
 void Clock_tickPersist() {
+  if (s_gen == 0) return;      // la hora nunca se ha fijado: "now" seria solo el tiempo encendido y escribirlo gastaria un borrado de flash cada 30 min para nada
   uint32_t now = Clock_now();
   if (now >= s_lastPersist + PERSIST_INTERVAL_S) writeEpoch(now);
 }

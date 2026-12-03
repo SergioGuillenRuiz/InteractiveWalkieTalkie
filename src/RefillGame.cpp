@@ -193,7 +193,7 @@ static void drawQueue() {
 }
 
 static void drawFeedback() {
-  if (millis() >= feedbackUntil) return;
+  if (timeReached(millis(), feedbackUntil)) return;
   display.setTextSize(1);
   int16_t bx, by; uint16_t bw, bh;
   display.getTextBounds(feedbackMsg.c_str(), 0, 0, &bx, &by, &bw, &bh);
@@ -269,7 +269,7 @@ static void serveJug(unsigned long now) {
 static void initGame() {
   barCount = 0; serving = false; level = 0; potFlow = 0;
   lives = LIVES_START; score = 0; completed = 0;
-  feedbackUntil = 0;
+  feedbackUntil = millis();
   arrivalInterval = ARRIVAL_START;
   bar[barCount++].target = randomTarget();
   nextArrival = millis() + arrivalInterval;
@@ -337,7 +337,7 @@ void startRefillGame() {
 
       if (isFinishPressed()) { delay(40); if (isFinishPressed()) { mainState = STATE_IDLE; Display_clear(); return; } }
 
-      if (now >= nextArrival) {
+      if (timeReached(now, nextArrival)) {
         if (barCount >= BAR_CAP) { over = true; barFull = true; break; }
         bar[barCount++].target = randomTarget();
         arrivalInterval = computeInterval();
@@ -352,7 +352,7 @@ void startRefillGame() {
       potFlow += (tf - potFlow) * 0.25f;
 
       // La siguiente jarra entra sola y empieza a llenarse (sin pulsar nada)
-      if (!serving && barCount > 0 && now >= pauseUntil) {
+      if (!serving && barCount > 0 && timeReached(now, pauseUntil)) {
         serving = true; level = 0; grabTime = now;
       }
 
