@@ -21,6 +21,7 @@
 #include "ClockSetup.h"
 #include "Settings.h"
 #include "Pairing.h"
+#include "Anim.h"
 
 #if defined(ESP8266)
 extern "C" {
@@ -205,59 +206,45 @@ static unsigned long g_resAt = 0;
 static int           g_resPhase = 0;        // 0=esperando ACK, 1=entregado, 2=sin confirmar
 
 // Texto centrado horizontalmente en una Y dada y un tamaño dado.
-static void srCenter(const String &s, int y, int sz) {
-    display.setTextSize(sz);
-    int16_t bx, by; uint16_t bw, bh;
-    display.getTextBounds(s.c_str(), 0, 0, &bx, &by, &bw, &bh);
-    int x = (128 - (int)bw) / 2; if (x < 0) x = 0;
-    display.setCursor(x, y);
-    display.print(s);
-}
+static void srCenter(const String &s, int y, int sz) { Ui_center(s, y, sz); }
 
+static bool g_resShown = false;     // hay una pantalla de resultado en pantalla (envio, cancelado, error) y hay que animarla
+
+// La escena (el hipopotamo lanza el mensaje, el tick que se dibuja, ...) vive en Anim.cpp; aqui solo se decide la fase.
 static void drawSendResult(int phase) {
-    Display_clear();
-    display.setTextColor(SH110X_WHITE);
-    const int cx = 64;
-    String msg = g_resMsg;
-    if ((int)msg.length() > 21) msg = msg.substring(0, 19) + "..";
-
-    if (phase == 1) {                                  // ENTREGADO: tick grande
-        for (int t = 0; t < 3; t++) {
-            display.drawLine(cx - 13, 30 + t, cx - 4, 39 + t, SH110X_WHITE);
-            display.drawLine(cx - 4, 39 + t, cx + 15, 20 + t, SH110X_WHITE);
-        }
-        srCenter("Entregado!", 50, 2);
-        srCenter(msg, 78, 1);
-        srCenter("visto por el otro", 108, 1);
-    } else {                                           // ENVIADO: flecha hacia arriba
-        display.fillTriangle(cx - 11, 36, cx + 11, 36, cx, 18, SH110X_WHITE);
-        display.fillRect(cx - 3, 36, 6, 10, SH110X_WHITE);
-        srCenter("Enviado", 50, 2);
-        srCenter(msg, 78, 1);
-        srCenter(phase == 0 ? "esperando confirm..." : "(sin confirmar)", 108, 1);
-    }
-    display.display();
+    if (phase == 0) ResultAnim_start(g_resMsg);
+    else            ResultAnim_phase(phase);
 }
 
-// Refresca la pantalla de resultado si cambia el estado de entrega. No hace nada
-// si el último resultado no fue un envío (p.ej. "Cancelado").
+// Cancelado / error: el hipopotamo cae patas arriba (el "bonk" de siempre).
+static void showResultFail(const char *title, const char *sub) {
+    g_resShown = true;
+    g_resIsSend = false;
+    ResultAnim_fail(title, sub);
+}
+
+// Refresca la pantalla de resultado si cambia el estado de entrega y mueve su animacion. No cambia de fase si el
+// último resultado no fue un envío (p.ej. "Cancelado").
 // "Entregado!" (fase 1) es terminal; pero un ACK que llega TARDE (LoRa lento,
 // colisiones) debe poder repintar "Entregado!" aunque ya hubiéramos mostrado
 // "(sin confirmar)" (fase 2): no dejamos al usuario con una entrega invisible.
 static void updateSendResultScreen() {
-    if (!g_resIsSend || g_resPhase == 1) return;
-    if (Chat_awaitingAck() && Chat_delivered()) {
-        g_resPhase = 1; drawSendResult(1);
-    } else if (g_resPhase == 0 && millis() - g_resAt > 3000) {
-        g_resPhase = 2; drawSendResult(2);
+    if (!g_resShown) return;
+    if (g_resIsSend && g_resPhase != 1) {
+        if (Chat_awaitingAck() && Chat_delivered()) {
+            g_resPhase = 1; drawSendResult(1);
+        } else if (g_resPhase == 0 && millis() - g_resAt > 3000) {
+            g_resPhase = 2; drawSendResult(2);
+        }
     }
+    ResultAnim_tick();
 }
 
 // Espera (sin bloquear la recepción) hasta que se pulse un botón.
 // Devuelve true si se pulsó MORSE (repetir), false si FINISH (salir).
 static bool waitButtonMorseOrFinish() {
     while (!isMorsePressed() && !isFinishPressed()) {
-        backgroundTick();
+        backgroundTick(false);
         updateSendResultScreen();
         yield();
         delay(10);
@@ -276,16 +263,12 @@ static void sendAndShowResult(const String &mensaje) {
     g_resIsSend = ok;
     g_resAt = millis();
     g_resPhase = 0;
+    g_resShown = true;
 
     if (ok) {
         drawSendResult(0);
     } else {
-        Display_clear();
-        display.setCursor(0, 0);
-        display.setTextSize(1);
-        display.setTextColor(SH110X_WHITE);
-        display.println("Error al enviar");
-        display.display();
+        showResultFail("Error", "no se pudo enviar");
     }
 }
 
@@ -304,13 +287,14 @@ static void resetMorseState() {
 static bool waitAfterResult() {
     unsigned long shownAt = millis();
     while (isMorsePressed() || isFinishPressed()) {   // soltar el botón
-        backgroundTick(); updateSendResultScreen(); yield(); delay(10);
+        backgroundTick(false); updateSendResultScreen(); yield(); delay(10);
     }
     while (millis() - shownAt < RESULT_MIN_MS) {       // tiempo mínimo visible
-        backgroundTick(); updateSendResultScreen(); yield(); delay(10);
+        backgroundTick(false); updateSendResultScreen(); yield(); delay(10);
     }
     bool repeat = waitButtonMorseOrFinish();
     g_resIsSend = false;   // salimos de la pantalla de resultado
+    g_resShown = false;
     return repeat;
 }
 
@@ -368,7 +352,7 @@ static int histAgeMinForCache(int idx) {
 static String histListLine(int idx) {
     String body = History_getMessage(idx);
     if (History_isOutgoing(idx)) body = "Tu:" + body;
-    if (body.length() > 14) body = body.substring(0, 12) + "..";
+    if (body.length() > 12) body = body.substring(0, 10) + "..";
     return histAgeStr(idx) + " " + body;
 }
 
@@ -410,8 +394,7 @@ bool handleIdle() {
         if (isMorsePressed()) {
             if (cursorPos == 0 && !Pairing_isPaired()) {   // sin pareja no se puede enviar: avisar y seguir en el menu
                 lastInteraction = millis();
-                Display_clear();
-                menuTransitionDelay();
+                Ui_transition();
                 showNeedPairing();
                 return true;
             }
@@ -420,8 +403,7 @@ bool handleIdle() {
             else if (cursorPos == 2) mainState = STATE_GAMES_MENU;
             lastInteraction = millis();
             justEnteredIdle = true;     // saldremos del IDLE
-            Display_clear();
-            menuTransitionDelay();
+            Ui_transition();
             return true;
         }
     }
@@ -446,9 +428,8 @@ bool handleIdle() {
     if (millis() - lastInteraction > SLEEP_TIMEOUT) {
         mainState = STATE_SLEEP;
         justEnteredIdle = true;
-        Display_clear();
+        Ui_transition();           // desvanece la pantalla antes de apagar el panel
         Display_setPower(false);   // apagar el panel OLED para ahorrar batería
-        menuTransitionDelay();
         return true;
     }
 
@@ -526,8 +507,7 @@ bool handleSleep() {
             buttonPressCount = 0;
             mainState = STATE_HISTORY_MENU;
             lastInteraction = millis();
-            Display_clear();
-            menuTransitionDelay();
+            Ui_transition();
             return true;
         }
         if (wantClose || millis() - alertSince > SLEEP_ALERT_MS) {   // B o sin pulsar: a dormir
@@ -561,8 +541,7 @@ bool handleSleep() {
                 Lora_listen();            // reactivar la radio (si dormia)
                 Chat_beaconSoon();        // anunciarse: el compañero reenvía lo que dejó pendiente
                 Display_setPower(true);   // reactivar el panel OLED
-                Display_clear();
-                menuTransitionDelay();
+                Ui_transition();
                 prevPressed = false;
                 return true;
             }
@@ -598,11 +577,8 @@ case SEND_WAIT:
     if (!firstDrawComplete || sel != lastSel) {
         // Redibujado completo en cada cambio de selección (sólo ocurre al mover
         // el pote, así que no satura el bus): barra de título + 5 modos en lista.
-        display.clearDisplay();
-        drawTitleBar("Enviar");
-        const char *modos[5] = { "Morse", "Instant", "Rueda", "Frase", "Dibujar" };
-        for (int i = 0; i < 5; i++) drawListRow(22 + i * 13, modos[i], i == sel);
-        display.display();
+        const String modos[5] = { "Morse", "Instant", "Rueda", "Frase", "Dibujar" };
+        Ui_list("Enviar", "", modos, nullptr, 5, sel, 0, 0, !firstDrawComplete, 20, 16, "Entrar", "Volver");
         firstDrawComplete = true;
         lastSel = sel;
     }
@@ -625,8 +601,7 @@ case SEND_WAIT:
             } else {
                 sendSubState = SEND_DOODLE;   // lienzo: 5o modo de envio
             }
-            Display_clear();
-            menuTransitionDelay();
+            Ui_transition();
             // Resetear para la próxima vez que entremos
             lastSel = -1;
             firstDrawComplete = false;
@@ -639,8 +614,7 @@ case SEND_WAIT:
         if (isFinishPressed()) {
             sendSubState = SEND_WAIT;
             mainState = STATE_IDLE;
-            Display_clear();
-            menuTransitionDelay();
+            Ui_transition();
             // Resetear para la próxima vez que entremos
             lastSel = -1;
             firstDrawComplete = false;
@@ -669,16 +643,11 @@ case SEND_WAIT:
                 if (res == MORSE_SENT) {
                     sendAndShowResult(mensajeAEnviar);
                 } else {
-                    Display_clear();
-                    display.setCursor(0, 0);
-                    display.setTextSize(1);
-                    display.setTextColor(SH110X_WHITE);
-                    display.println("Cancelado");
-                    display.display();
+                    showResultFail("Cancelado", "no se envio nada");
                 }
 
                 bool repeat = waitAfterResult();
-                menuTransitionDelay();
+                Ui_transition();
                 resetMorseState();
 
                 if (repeat) {
@@ -715,7 +684,7 @@ case SEND_WAIT:
                     sendAndShowResult(nombresMensajes[seleccion]);
 
                     bool repeat = waitAfterResult();
-                    menuTransitionDelay();
+                    Ui_transition();
                     needRedraw = true;
 
                     // Tras enviar siempre se vuelve a la selección de modo;
@@ -733,8 +702,7 @@ case SEND_WAIT:
                     needRedraw = true;
                     sendSubState = SEND_WAIT;
                     mainState = STATE_IDLE;
-                    Display_clear();
-                    menuTransitionDelay();
+                    Ui_transition();
                     return true;
                 }
             }
@@ -753,16 +721,11 @@ case SEND_WAIT:
                 if (res == DIAL_SENT) {
                     sendAndShowResult(dialMessage);
                 } else {
-                    Display_clear();
-                    display.setCursor(0, 0);
-                    display.setTextSize(1);
-                    display.setTextColor(SH110X_WHITE);
-                    display.println("Cancelado");
-                    display.display();
+                    showResultFail("Cancelado", "no se envio nada");
                 }
 
                 bool repeat = waitAfterResult();
-                menuTransitionDelay();
+                Ui_transition();
                 dialReset();
 
                 if (repeat) {
@@ -792,7 +755,7 @@ case SEND_WAIT:
                     sendAndShowResult(fraseroMessage);
 
                     bool repeat = waitAfterResult();
-                    menuTransitionDelay();
+                    Ui_transition();
                     fraseroReset();
 
                     if (repeat) {
@@ -806,7 +769,7 @@ case SEND_WAIT:
                     // FR_EXIT: salir sin enviar
                     sendSubState = SEND_WAIT;
                     mainState = STATE_IDLE;
-                    menuTransitionDelay();
+                    Ui_transition();
                 }
                 Display_clear();
                 return true;
@@ -846,9 +809,24 @@ bool handleHistoryMenu() {
     static unsigned long candidateSince = 0;
     const unsigned long SEL_DEBOUNCE_MS = 150;
 
-    const int LINES_PER_PAGE = 4;
+    const int LINES_PER_PAGE = 6;
 
     int total = History_count();
+
+    // Dibuja la lista (la seleccion se desliza de una fila a otra salvo la primera vez) y la vuelca a pantalla.
+    auto drawHistList = [&](bool first) {
+        String rows[LINES_PER_PAGE];
+        bool   marks[LINES_PER_PAGE];
+        int n = 0;
+        for (int line = 0; line < LINES_PER_PAGE; ++line) {
+            int idx = topIndex + line;
+            if (idx >= total) break;
+            rows[n] = histListLine(idx);
+            marks[n] = History_isUnread(idx);
+            n++;
+        }
+        Ui_list("Historial", Clock_hhmm().c_str(), rows, marks, n, selected - topIndex, total, topIndex, first, 17, 15, "Abrir", "Volver");
+    };
 
     if (total == 0) {
         if (prevTop != -2 || firstTime) {
@@ -858,11 +836,11 @@ bool handleHistoryMenu() {
             display.clearDisplay();
             drawTitleBar("Historial", Clock_hhmm().c_str());
             // mensaje centrado con un corazón hueco (vacío, pero con cariño)
-            drawHeartOutline(64, 56, SH110X_WHITE);
+            drawHeartOutline(64, 52, SH110X_WHITE);
             display.setTextSize(1);
             display.setTextColor(SH110X_WHITE);
-            srCenter("Sin mensajes", 72, 1);
-            srCenter("B: volver", 110, 1);
+            srCenter("Sin mensajes", 70, 1);
+            Ui_hintBar("B", "Volver");
             display.display();
         }
 
@@ -870,7 +848,7 @@ bool handleHistoryMenu() {
             delay(50);
             if (isFinishPressed()) {
                 mainState = STATE_IDLE;
-                menuTransitionDelay();
+                Ui_transition();
                 display.clearDisplay();
                 justEntered = true;
                 return true;
@@ -891,16 +869,10 @@ bool handleHistoryMenu() {
     }
 
     if (firstTime || forceRedraw) {
+        bool wasFirst = firstTime;
         firstTime = false;
-        
-        display.clearDisplay();
-        drawTitleBar("Historial", Clock_hhmm().c_str());
-        for (int line = 0; line < LINES_PER_PAGE; ++line) {
-            int idx = topIndex + line;
-            if (idx >= total) break;
-            drawListRow(20 + line * 13, histListLine(idx), idx == selected, History_isUnread(idx));
-        }
-        display.display();
+
+        drawHistList(wasFirst);
         seenDepth = max(seenDepth, min(total - 1, topIndex + LINES_PER_PAGE - 1));
 
         prevTop = topIndex;
@@ -964,9 +936,7 @@ bool handleHistoryMenu() {
                     display.setTextColor(SH110X_WHITE);
                     drawWrappedMessage(full, 20);
                 }
-                display.drawFastHLine(0, 114, SCREEN_WIDTH, SH110X_WHITE);
-                display.setTextColor(SH110X_WHITE);
-                display.setCursor(2, 118); display.print("A: Borrar  B: Volver");
+                Ui_hintBar("A", "Borrar", "B", "Volver");
                 display.display();
 
                 // Esperar accion: MORSE (A) = borrar, FINISH (B) = volver
@@ -981,7 +951,7 @@ bool handleHistoryMenu() {
                 if (goBack) {
                     prevTop = -1; prevSelected = -1;
                     forceRedraw = true; firstTime = true; justEntered = true;
-                    menuTransitionDelay();
+                    Ui_transition();
                     return true;
                 }
             }
@@ -992,13 +962,9 @@ bool handleHistoryMenu() {
                 display.clearDisplay();
                 display.setTextSize(1);
                 display.setTextColor(SH110X_WHITE);
-                // diálogo centrado con marco y dos "botones"
-                display.drawRoundRect(8, 30, 112, 66, 5, SH110X_WHITE);
-                srCenter("Borrar mensaje?", 44, 1);
-                display.drawRoundRect(18, 66, 40, 18, 3, SH110X_WHITE);   // A: Si
-                display.setCursor(28, 71); display.print("A Si");
-                display.drawRoundRect(70, 66, 40, 18, 3, SH110X_WHITE);   // B: No
-                display.setCursor(80, 71); display.print("B No");
+                drawTitleBar("Historial");
+                srCenter("Borrar mensaje?", 48, 1);
+                Ui_hintBar("A", "Si", "B", "No");
                 display.display();
 
                 while (Serial.available()) Serial.read();
@@ -1012,7 +978,7 @@ bool handleHistoryMenu() {
                 if (cancel) {                       // No borrar: volver a la lista
                     prevTop = -1; prevSelected = -1;
                     forceRedraw = true; firstTime = true; justEntered = true;
-                    menuTransitionDelay();
+                    Ui_transition();
                     return true;
                 }
             }
@@ -1020,12 +986,15 @@ bool handleHistoryMenu() {
             History_deleteMessage(selected);
 
             display.clearDisplay();
-            display.drawBitmap(54, 38, iconoTick, 20, 20, SH110X_WHITE);   // visto: borrado
             display.setTextSize(1);
             display.setTextColor(SH110X_WHITE);
-            srCenter("Mensaje borrado", 70, 1);
-            display.display();
-            delay(1200);
+            srCenter("Mensaje borrado", 78, 1);
+            for (int k = 0; k <= 5; k++) {                    // el tick se dibuja
+                display.fillRect(40, 30, 48, 36, SH110X_BLACK);
+                Anim_tick(64, 48, 14, k / 5.0f);
+                Anim_present(80);
+            }
+            Anim_wait(700);
 
             total = History_count();
             if (selected >= total && total > 0) selected = total - 1;
@@ -1040,7 +1009,7 @@ bool handleHistoryMenu() {
             while (Serial.available()) Serial.read();
             delay(50);
 
-            menuTransitionDelay();
+            Ui_transition();
             return true;
         }
     }
@@ -1048,7 +1017,7 @@ bool handleHistoryMenu() {
     bool needRedraw = forceRedraw || (topIndex != prevTop) || (selected != prevSelected);
     
     static unsigned long lastMinuteCheck = 0;
-    static int cachedMinutes[LINES_PER_PAGE] = { -1, -1, -1, -1 };
+    static int cachedMinutes[LINES_PER_PAGE] = { -1, -1, -1, -1, -1, -1 };
     
     if (millis() - lastMinuteCheck > 500) {
         lastMinuteCheck = millis();
@@ -1073,21 +1042,11 @@ bool handleHistoryMenu() {
     }
 
     if (needRedraw) {
-        display.clearDisplay();
-        drawTitleBar("Historial", Clock_hhmm().c_str());
-
+        drawHistList(false);
         for (int line = 0; line < LINES_PER_PAGE; ++line) {
             int idx = topIndex + line;
-            if (idx >= total) {
-                cachedMinutes[line] = -1;
-                break;
-            }
-
-            drawListRow(20 + line * 13, histListLine(idx), idx == selected, History_isUnread(idx));
-            cachedMinutes[line] = histAgeMinForCache(idx);
+            cachedMinutes[line] = (idx >= total) ? -1 : histAgeMinForCache(idx);
         }
-
-        display.display();
         
         prevTop = topIndex;
         prevSelected = selected;
@@ -1102,7 +1061,7 @@ bool handleHistoryMenu() {
             
             History_markReadUpTo(seenDepth);     // lo que ha llegado a verse en la lista, leido
             mainState = STATE_IDLE;
-            menuTransitionDelay();
+            Ui_transition();
             display.clearDisplay();
             justEntered = true;
             return true;
@@ -1132,7 +1091,7 @@ bool handleGamesMenu() {
     if (isMorsePressed()) {
         delay(50);
         if (isMorsePressed()) {
-            menuTransitionDelay();
+            Ui_transition();
             needRedraw = true;   // al volver, refrescar el submenú
 
             switch (seleccion) {
@@ -1171,8 +1130,7 @@ bool handleGamesMenu() {
 
                     // MORSE -> volver al submenú; FINISH -> salir a IDLE
                     bool repeat = waitButtonMorseOrFinish();
-                    menuTransitionDelay();
-                    Display_clear();
+                    Ui_transition();
                     if (!repeat) mainState = STATE_IDLE;
                     return true;
                 }
@@ -1186,8 +1144,7 @@ bool handleGamesMenu() {
         if (isFinishPressed()) {
             needRedraw = true;
             mainState = STATE_IDLE;
-            menuTransitionDelay();
-            Display_clear();
+            Ui_transition();
             return true;
         }
     }

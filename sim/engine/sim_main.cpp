@@ -29,7 +29,8 @@
 
 #include "Clock.h"             // Clock_set/Clock_now (comando settime)
 #include "Chat.h"              // Chat_beaconSoon (comando beaconsoon)
-#include "Crypto.h"            // Crypto_selfTest (comando crypto)
+#include "Anim.h"              // Anim_bootSplash (comando splash)
+#include "CryptoLite.h"        // Crypto_selfTest (comando crypto)
 #include <Adafruit_SH110X.h>   // tipo del display
 
 #undef min
@@ -780,6 +781,7 @@ static void execLine(const std::string &raw) {
     else if (cmd == "unpair") { Pairing_clear(); printf("  equipo sin emparejar (la clave de pruebas del simulador se ha borrado)\n"); }
     else if (cmd == "beaconsoon") { Chat_beaconSoon(); }   // el equipo se anuncia "ya" (como al volver del radar o poner la hora)
     else if (cmd == "reboot") { setup(); }
+    else if (cmd == "splash") { Anim_bootSplash(); }      // saludo de arranque (en la placa se lanza solo al encender)
     else if (cmd == "reboot-cold") { peerColdReboot(); sim::resetClock(); setup(); printf("  reboot en frio (millis=0)\n"); }
     else if (cmd == "battery") { int pct; if (!(is >> pct)) { scriptError("battery necesita un % 0-100"); return; } sim::setBatteryRaw(pct * 1023 / 100); printf("  bateria = %d%%\n", pct); }
     else if (cmd == "settime") { long ep = 0; if (!(is >> ep)) { scriptError("settime necesita segundos epoch"); return; } Clock_set((uint32_t)ep); printf("  reloj fijado a %ld (gen %d)\n", ep, (int)Clock_gen()); }

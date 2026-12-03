@@ -1,6 +1,6 @@
 #include <Arduino.h>
 #include <string.h>
-#include "Crypto.h"
+#include "CryptoLite.h"
 
 extern "C" {
 #include "aes.h"

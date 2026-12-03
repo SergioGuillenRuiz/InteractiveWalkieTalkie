@@ -5,6 +5,7 @@
 #include "Inputs.h"
 #include "States.h"
 #include "Chat.h"
+#include "Anim.h"
 
 // ============================================================
 //  Lienzo 24x24: editor con pote + 2 botones, y visor de dibujos recibidos
@@ -38,42 +39,12 @@ void Doodle_draw(const uint8_t *bitmap, int ox, int oy) {
   blitCanvas(bitmap, ox, oy, 4, 4);   // 24x4 = 96 px (sin clear/display)
 }
 
-// Texto centrado horizontalmente en la fila y.
-static void centerText(const String &t, int y, uint8_t size) {
-  display.setTextSize(size);
-  int16_t bx, by; uint16_t bw, bh;
-  display.getTextBounds(t.c_str(), 0, 0, &bx, &by, &bw, &bh);
-  int x = (SCREEN_WIDTH - (int)bw) / 2; if (x < 0) x = 0;
-  display.setCursor(x, y);
-  display.print(t);
-}
-
-// Pantalla de resultado del envio (como la de los mensajes de texto):
-// fase 0 = esperando el ACK, 1 = entregado, 2 = sin confirmar (se seguira reintentando).
-static void drawResult(const uint8_t *canvas, int phase) {
-  Display_clear();
-  display.setTextColor(SH110X_WHITE);
-  blitCanvas(canvas, 52, 4, 1, 1);                      // miniatura 24x24 (1 px por celda)
-  if (phase == 1) {                                     // tick
-    for (int t = 0; t < 3; t++) {
-      display.drawLine(51, 50 + t, 60, 59 + t, SH110X_WHITE);
-      display.drawLine(60, 59 + t, 79, 40 + t, SH110X_WHITE);
-    }
-    centerText("Entregado!", 68, 2);
-    centerText("visto por el otro", 108, 1);
-  } else {
-    centerText("Enviado", 50, 2);
-    centerText(phase == 0 ? "esperando confirm..." : "(sin confirmar)", 108, 1);
-  }
-  display.display();
-}
-
 static void drawEditor(const uint8_t *c, int cx, int cy) {
   display.clearDisplay();
   display.setTextSize(1);
   display.setTextColor(SH110X_WHITE);
-  display.setCursor(0, 0); display.print("Dibujo");
-  const int ox = 16, oy = 12, pitch = 4, cell = 4;   // 24x4 = 96 px
+  drawTitleBar("Dibujo");
+  const int ox = 16, oy = 14, pitch = 4, cell = 4;   // 24x4 = 96 px
   blitCanvas(c, ox, oy, pitch, cell);
   display.fillRect(ox + cx * pitch, oy + cy * pitch, cell, cell, SH110X_INVERSE);   // cursor
   display.setCursor(0, 110); display.print("A pinta B borra Pot:Y");
@@ -117,25 +88,21 @@ void startDoodle() {
       fLong = true;
       Chat_resetPending();
       bool ok = Chat_sendDoodle(canvas);
-      if (!ok) {
-        Display_clear();
-        display.setTextSize(1); display.setTextColor(SH110X_WHITE);
-        display.setCursor(0, 0); display.println("Error al enviar");
-        display.display();
-      }
       unsigned long t0 = millis();
       int phase = 0;
-      if (ok) drawResult(canvas, phase);
-      // Pantalla de resultado: se queda hasta pulsar un boton (como la de texto). Mientras tanto la radio
-      // sigue atendida (llega el ACK, se reintenta...) y el texto se actualiza solo.
-      while (isFinishPressed() || isMorsePressed()) { backgroundTick(); delay(10); }   // soltar la B del envio
+      // Pantalla de resultado (la misma escena animada que la de los mensajes de texto, sin el "A otro"). Se queda
+      // hasta pulsar un boton; mientras tanto la radio sigue atendida (llega el ACK, se reintenta...) y se actualiza sola.
+      if (ok) ResultAnim_start("(dibujo)", false);
+      else    ResultAnim_fail("Error", "no se pudo enviar", false);
+      while (isFinishPressed() || isMorsePressed()) { backgroundTick(false); ResultAnim_tick(); delay(10); }   // soltar la B del envio
       while (true) {
-        backgroundTick();
+        backgroundTick(false);
         unsigned long tn = millis();
         if (ok && phase != 1) {
-          if (Chat_awaitingAck() && Chat_delivered()) { phase = 1; drawResult(canvas, phase); }
-          else if (phase == 0 && tn - t0 > 3000)       { phase = 2; drawResult(canvas, phase); }
+          if (Chat_awaitingAck() && Chat_delivered()) { phase = 1; ResultAnim_phase(1); }
+          else if (phase == 0 && tn - t0 > 3000)       { phase = 2; ResultAnim_phase(2); }
         }
+        ResultAnim_tick();
         if (tn - t0 >= RESULT_MIN_MS && (isMorsePressed() || isFinishPressed())) break;
         if (tn - t0 > RESULT_MAX_MS) break;
         delay(10);

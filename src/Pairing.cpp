@@ -2,7 +2,7 @@
 #include <EEPROM.h>
 #include <string.h>
 #include "Pairing.h"
-#include "Crypto.h"
+#include "CryptoLite.h"
 #include "EepromMap.h"
 #include "Display.h"
 #include "Inputs.h"

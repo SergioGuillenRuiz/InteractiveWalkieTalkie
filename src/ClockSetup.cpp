@@ -7,6 +7,7 @@
 #include "Chat.h"
 #include "Historial.h"
 #include "Doodle.h"
+#include "Anim.h"
 
 static const unsigned long INACTIVITY_CANCEL_MS = 60000;   // sin tocar nada -> cancela
 
@@ -45,9 +46,8 @@ static void drawSetup(int field, const int v[3]) {
   static const char *NAMES[3] = { "Horas", "Minutos: decenas", "Minutos: unidades" };
   centerPrint(NAMES[field], 70, 1);
 
-  centerPrint("Pote: cambiar valor", 92, 1);
-  centerPrint(field == 2 ? "A: guardar" : "A: siguiente", 104, 1);
-  centerPrint(field == 0 ? "B: cancelar" : "B: atras", 115, 1);
+  centerPrint("Pote: cambiar valor", 90, 1);
+  Ui_hintBar("A", field == 2 ? "Guardar" : "Siguiente", "B", field == 0 ? "Cancelar" : "Atras");
   display.display();
 }
 
@@ -112,11 +112,14 @@ void startClockSetup() {
 
     display.clearDisplay();
     drawTitleBar("Poner la hora");
-    display.drawBitmap(54, 24, iconoTick, 20, 20, SH110X_WHITE);
     centerPrint("Hora guardada", 52, 1);
     centerPrint(Clock_hhmm(), 70, 3);
-    display.display();
-    waitMs(1500);
+    for (int k = 0; k <= 5; k++) {                    // el tick se dibuja
+      display.fillRect(40, 14, 48, 34, SH110X_BLACK);
+      Anim_tick(64, 30, 13, k / 5.0f);
+      Anim_present(80);
+    }
+    waitMs(1300);
   } else {
     display.clearDisplay();
     centerPrint("Cancelado", 56, 1);

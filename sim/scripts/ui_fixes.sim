@@ -128,10 +128,11 @@ wait 500
 pot 80
 wait 500
 expect text Tetris Coop
-# La "T" mide 5 px de ancho con el palo en la columna 2: con la etiqueta cortada
-# (x=-3) el palo quedaba fuera (x=-1) y en x=2 solo habia hueco.
-expect pixel 2 27 on
-expect pixel 0 24 on
+# La etiqueta de la casilla elegida va centrada bajo la cuadricula (y=116). La "T" mide 5 px de ancho con el palo en
+# la columna 2: barra superior en (31..35, 116) y palo en (33, 117..122). Si la etiqueta se cortara o se solapara con
+# otra, estos pixeles no estarian encendidos.
+expect pixel 31 116 on
+expect pixel 33 119 on
 shot ui_tetris_label
 print Etiqueta Tetris Coop: la T no se corta
 

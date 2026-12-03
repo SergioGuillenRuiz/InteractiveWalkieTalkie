@@ -1,6 +1,6 @@
 #include <Arduino.h>
 #include "SimpleCrypto.h"
-#include "Crypto.h"
+#include "CryptoLite.h"
 #include "Pairing.h"
 #include "Identity.h"
 

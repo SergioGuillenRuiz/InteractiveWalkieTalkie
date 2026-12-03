@@ -31,9 +31,9 @@ wait 250
 expect text kissy
 in 0 morse down
 in 120 morse up
-in 1100 finish down
-in 1220 finish up
-run 1700
+in 2200 finish down      # B: salir de la pantalla de resultado (la animacion de salida dura ~1,2 s y se salta con cualquier boton)
+in 2320 finish up
+run 3000
 expect serial Enviando: kissy
 wait 300
 

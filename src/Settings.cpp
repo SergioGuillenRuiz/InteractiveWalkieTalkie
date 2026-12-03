@@ -17,18 +17,9 @@ static void centerPrint(const String &s, int y, uint8_t size = 1) {
   display.setCursor(x, y); display.print(s);
 }
 
-static void drawSettings(int sel) {
-  display.clearDisplay();
-  drawTitleBar("Ajustes");
-  display.setTextSize(1);
-  display.setTextColor(SH110X_WHITE);
-  display.setCursor(14, 40); display.print(sel == 0 ? "> Poner la hora" : "  Poner la hora");
-  display.setCursor(14, 58); display.print(sel == 1 ? "> Emparejar" : "  Emparejar");
-  display.setCursor(14, 76);
-  display.print(Pairing_isPaired() ? "(con pareja)" : "(SIN PAREJA)");
-  centerPrint("Pote: elegir", 94, 1);
-  centerPrint("A: abrir  B: salir", 106, 1);
-  display.display();
+static void drawSettings(int sel, bool first) {
+  static const String rows[2] = { "Poner la hora", "Emparejar" };
+  Ui_list("Ajustes", Pairing_isPaired() ? "con pareja" : "sin pareja", rows, nullptr, 2, sel, 0, 0, first, 24, 16, "Abrir", "Salir");
 }
 
 void startSettings() {
@@ -48,7 +39,7 @@ void startSettings() {
     if (b && !pb) break;
     pa = a; pb = b;
     if (now - lastInput > INACTIVITY_CANCEL_MS) break;
-    if (sel != shown) { drawSettings(sel); shown = sel; }
+    if (sel != shown) { drawSettings(sel, shown < 0); shown = sel; }
     delay(15);
   }
 
@@ -64,11 +55,13 @@ void startSettings() {
 void showNeedPairing() {
   display.clearDisplay();
   drawTitleBar("Sin pareja");
-  centerPrint("Primero hay que", 30, 1);
-  centerPrint("emparejar los dos", 42, 1);
-  centerPrint("equipos. En el menu", 54, 1);
-  centerPrint("principal manten B", 74, 1);
-  centerPrint("y elige Emparejar", 86, 1);
+  centerPrint("Primero hay que", 26, 1);
+  centerPrint("emparejar los dos", 38, 1);
+  centerPrint("equipos.", 50, 1);
+  centerPrint("En el menu principal", 72, 1);
+  centerPrint("manten B y elige", 84, 1);
+  centerPrint("Emparejar", 96, 1);
+  Ui_hintBar("A", "Entendido");
   display.display();
   unsigned long t0 = millis();
   bool pa = isMorsePressed(), pb = isFinishPressed();

@@ -165,9 +165,9 @@ in 820 morse up
 in 1400 finish down    # mantener B: envia (a los 2900 ms)
 in 3100 finish up
 in 3400 expect serial Dibujo] enviado msg 1
-in 3900 finish down    # salir de la pantalla de resultado (sin ACK): tras RESULT_MIN_MS (0,8 s) desde el envio
-in 4050 finish up
-run 4900
+in 4400 finish down    # salir de la pantalla de resultado (sin ACK): la animacion de salida (~1,2 s) se salta con cualquier boton
+in 4550 finish up
+run 5400
 expect text Env
 reboot-cold
 wait 300

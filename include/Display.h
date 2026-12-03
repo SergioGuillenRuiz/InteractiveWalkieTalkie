@@ -60,8 +60,22 @@ void drawInstantMessagesMenu(int seleccion, bool force = false);
 void drawGamesMenu(int seleccion, bool force = false);
 
 // Estilo común de menús/pantallas de texto (no vuelcan a pantalla):
-void drawTitleBar(const char *title, const char *right = "");   // franja de título
+void drawTitleBar(const char *title, const char *right = "");   // cabecera: título a la izquierda, info a la derecha y una línea fina
 void drawListRow(int y, const String &text, bool selected, bool marker = false);  // fila (selección en píldora; marker = punto de "nuevo")
+void Ui_center(const String &s, int y, int size = 1);           // texto centrado en horizontal
+// Pista de botón: la tecla en una ficha invertida + su acción (p.ej. "A" "Entrar"). Devuelve el ancho dibujado.
+int  Ui_hint(int x, int y, const char *key, const char *label);
+// Barra de pistas inferior (línea fina + una o dos pistas): Ui_hintBar("A", "Entrar", "B", "Volver").
+void Ui_hintBar(const char *k1, const char *l1, const char *k2 = nullptr, const char *l2 = nullptr);
+// Lista vertical con la selección en "píldora" que se DESLIZA de una fila a la siguiente (animación breve, atiende la radio).
+// rows: texto de cada fila visible (máx. 5), markers: punto de "nuevo" por fila (puede ser null). total/top pintan la barra
+// de desplazamiento cuando hay más filas de las que caben. first = primera vez (sin animar).
+// hintA / hintB: etiquetas de la barra inferior de pistas ("A" Entrar, "B" Volver); null = sin esa pista (ambas null = sin barra).
+void Ui_list(const char *title, const char *right, const String *rows, const bool *markers, int nRows, int sel,
+             int total = 0, int top = 0, bool first = false, int y0 = 17, int pitch = 14,
+             const char *hintA = nullptr, const char *hintB = nullptr);
+// Cuadrícula de iconos 3 columnas con marco que se desliza a la casilla elegida y su nombre debajo (sin solaparse con los vecinos).
+void Ui_iconGrid(const char *title, const char *const *names, const unsigned char *const *icons, int n, int sel, bool first);
 void moveCursor();
 void Display_resetMenuCursor();
 
@@ -75,8 +89,6 @@ void drawDial(const String &msg, const char *charset, int len, int index, bool f
 
 bool animateHippo();
 bool animateHippoWithZzz();
-void animateHippoAproaching();
-void animateHippoRetreating();
 bool animateHippoBonked();
 bool animateHippoChasingHeart();
 bool animateHippoGivingHeart();
@@ -93,6 +105,8 @@ void drawStatusClock(const char *hhmm);
 void drawUnreadBadge(int n);
 
 void updateHippoAnimation();
+void hippoReact();                                                   // el hipopótamo da un saltito (el cursor del menú se movió)
+void Display_eraseKeepCursor(int x, int y, int w, int h);           // borra una zona de animación sin quitar el cursor del menú
 void triggerAnimation(HippoAnimation anim);
 void resetAnimationTimer(); 
 
@@ -153,5 +167,7 @@ extern const unsigned char iconoRefill[] PROGMEM;
 extern const unsigned char iconoDado[] PROGMEM;
 extern const unsigned char iconoRuleta[] PROGMEM;
 extern const unsigned char iconoRadar[] PROGMEM;
+extern const unsigned char iconoZi[] PROGMEM;       // "Z" en un circulo (mensaje instantaneo "Zi")
+extern const unsigned char iconoNour[] PROGMEM;     // "N" en un circulo (mensaje instantaneo "Nour")
 
 #endif

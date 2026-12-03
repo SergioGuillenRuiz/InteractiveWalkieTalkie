@@ -41,8 +41,8 @@ run 2500 300               # congela el fotograma dentro de la pantalla
 expect text Poner la hora
 expect text Horas
 expect text 09
-expect text A: siguiente
-expect text B: cancelar
+expect text Siguiente
+expect text Cancelar
 shot clock_set_1_horas
 print Mantener B abre Poner la hora (paso: horas)
 
@@ -60,7 +60,7 @@ in 3400 pot 300            # decenas = 1
 run 3600 300
 expect text Minutos: decenas
 expect text 09:10
-expect text B: atras
+expect text Atras
 shot clock_set_2_decenas
 in 0 finish down           # B: vuelve a horas  (se programa tras 'abandonar' la anterior)
 in 1700 finish up
@@ -76,7 +76,7 @@ in 4500 pot 900            # unidades = 8
 run 4700 300
 expect text Minutos: unidades
 expect text 09:18
-expect text A: guardar
+expect text Guardar
 shot clock_set_3_unidades
 print A avanza de campo: horas -> decenas -> unidades (09:18)
 

@@ -4,6 +4,7 @@
 #include "Morse.h"
 #include "States.h"
 #include "Inputs.h"
+#include "Anim.h"
 
 
 const char* nombresJuegos[6] = {
@@ -21,7 +22,7 @@ const char* nombresMensajes[8] = {
 
 const unsigned char* iconosMensajes[8] = {
   iconoZZZ, iconoHambre, iconoCaraSeria, iconoCorazon,
-  iconoCaraFeliz, iconoMochila, iconoTick, iconoCruz
+  iconoCaraFeliz, iconoMochila, iconoZi, iconoNour
 };
 
 // -----------------------------------------------------------------------------
@@ -200,695 +201,153 @@ void Display_resetMenuCursor() {
 }
 
 // ------------------------------------------------------------
-//  Estilo común de los menús/pantallas de texto (para que no se vean sosos):
-//  barra de título arriba + filas de lista con la selección resaltada en
-//  "píldora" (relleno blanco, texto en negro). NO vuelcan a pantalla.
+//  Estilo común de las pantallas (minimalista): cabecera con el título a la izquierda y una línea fina, listas con la
+//  selección en "píldora", cuadrículas de iconos con una casilla invertida y barra inferior de pistas de botones.
+//  Salvo Ui_list/Ui_iconGrid (que animan el movimiento de la selección y vuelcan ellas), NO vuelcan a pantalla.
 // ------------------------------------------------------------
 
-// Barra de título: franja blanca con el título en negro. Si 'right' no es vacío
-// (p.ej. la hora en el Historial), el título va a la izquierda y 'right' a la
-// derecha; si no, el título va centrado.
+// Borrado de la zona de animaciones que respeta el triángulo del cursor del menú (ver arriba).
+void Display_eraseKeepCursor(int x, int y, int w, int h) { eraseKeepCursor(x, y, w, h); }
+
+// Cabecera: título a la izquierda, información opcional a la derecha (p.ej. la hora) y una línea fina debajo.
 void drawTitleBar(const char *title, const char *right) {
-  display.fillRect(0, 0, SCREEN_WIDTH, 13, SH110X_WHITE);
   display.setTextSize(1);
-  display.setTextColor(SH110X_BLACK);
-  bool hasRight = (right && right[0]);
-  int16_t bx, by; uint16_t bw, bh;
-  display.getTextBounds(title, 0, 0, &bx, &by, &bw, &bh);
-  int tx = hasRight ? 4 : (SCREEN_WIDTH - (int)bw) / 2;
-  display.setCursor(tx, 3); display.print(title);
-  if (hasRight) {
-    display.getTextBounds(right, 0, 0, &bx, &by, &bw, &bh);
-    display.setCursor(SCREEN_WIDTH - (int)bw - 4, 3); display.print(right);
-  }
   display.setTextColor(SH110X_WHITE);
+  display.setCursor(4, 2); display.print(title);
+  if (right && right[0]) {
+    int16_t bx, by; uint16_t bw, bh;
+    display.getTextBounds(right, 0, 0, &bx, &by, &bw, &bh);
+    display.setCursor(SCREEN_WIDTH - (int)bw - 4, 2); display.print(right);
+  }
+  display.drawFastHLine(4, 12, SCREEN_WIDTH - 8, SH110X_WHITE);
 }
 
-// Fila de lista. La seleccionada se resalta como "píldora" (relleno + texto
-// negro); el resto, texto blanco con una viñeta a la izquierda.
+void Ui_center(const String &s, int y, int size) {
+  display.setTextSize(size);
+  display.setTextColor(SH110X_WHITE);
+  int16_t bx, by; uint16_t bw, bh;
+  display.getTextBounds(s.c_str(), 0, 0, &bx, &by, &bw, &bh);
+  int x = (SCREEN_WIDTH - (int)bw) / 2; if (x < 0) x = 0;
+  display.setCursor(x, y);
+  display.print(s);
+  display.setTextSize(1);
+}
+
+int Ui_hint(int x, int y, const char *key, const char *label) {
+  display.fillRoundRect(x, y - 1, 9, 9, 2, SH110X_WHITE);
+  display.setTextSize(1);
+  display.setTextColor(SH110X_BLACK);
+  display.setCursor(x + 2, y); display.print(key);
+  display.setTextColor(SH110X_WHITE);
+  display.setCursor(x + 12, y); display.print(label);
+  return 12 + 6 * (int)strlen(label);
+}
+
+void Ui_hintBar(const char *k1, const char *l1, const char *k2, const char *l2) {
+  display.drawFastHLine(4, 113, SCREEN_WIDTH - 8, SH110X_WHITE);
+  const int y = 117;
+  int w1 = 12 + 6 * (int)strlen(l1);
+  if (!k2) { Ui_hint((SCREEN_WIDTH - w1) / 2, y, k1, l1); return; }
+  int w2 = 12 + 6 * (int)strlen(l2);
+  Ui_hint(6, y, k1, l1);
+  Ui_hint(SCREEN_WIDTH - 6 - w2, y, k2, l2);
+}
+
+// Fila de lista suelta (la usan pantallas con su propio dibujo): la seleccionada, en píldora; el resto, texto plano.
 void drawListRow(int y, const String &text, bool selected, bool marker) {
   display.setTextSize(1);
   if (selected) {
-    display.fillRoundRect(2, y - 2, SCREEN_WIDTH - 4, 12, 3, SH110X_WHITE);
+    display.fillRoundRect(2, y - 3, SCREEN_WIDTH - 4, 13, 3, SH110X_WHITE);
     display.setTextColor(SH110X_BLACK);
-    if (marker) display.fillCircle(5, y + 3, 2, SH110X_BLACK);   // "nuevo": punto negro dentro de la píldora
+    if (marker) display.fillCircle(6, y + 3, 2, SH110X_BLACK);
   } else {
     display.setTextColor(SH110X_WHITE);
-    if (marker) display.fillCircle(5, y + 3, 2, SH110X_WHITE);   // "nuevo": punto de 5x5
-    else        display.fillRect(4, y + 2, 3, 3, SH110X_WHITE);   // viñeta cuadrada (no ensucia el texto)
+    if (marker) display.fillCircle(6, y + 3, 2, SH110X_WHITE);
   }
-  display.setCursor((selected && !marker) ? 7 : 11, y);
+  display.setCursor(marker ? 13 : 8, y);
   display.print(text);
   display.setTextColor(SH110X_WHITE);
 }
 
-bool animateHippo() {
-  static int frame = 0;
-  static unsigned long lastFrameTime = 0;
-  static bool needsRedraw = true;
-  const unsigned long FRAME_DELAY_MS = 350;
-  
-  unsigned long now = millis();
-  
-  // Si ya dibujamos este frame y no ha pasado el tiempo suficiente, salir
-  if (!needsRedraw && (now - lastFrameTime < FRAME_DELAY_MS)) {
-    return false;
+// Rectángulo redondeado (r=3) pintado en XOR: lo que haya debajo se invierte (el texto blanco queda negro sobre blanco). Cada
+// píxel se toca UNA vez (las primitivas de Adafruit_GFX solapan columnas y en XOR dejarían huecos).
+static void xorPill(int x, int y, int w, int h) {
+  static const uint8_t kIn[3] = { 2, 1, 0 };
+  for (int j = 0; j < h; j++) {
+    int ins = j < 3 ? kIn[j] : (j >= h - 3 ? kIn[h - 1 - j] : 0);
+    for (int i = ins; i < w - ins; i++) display.drawPixel(x + i, y + j, SH110X_INVERSE);
   }
-  
-  // Es hora de cambiar de frame
-  if (now - lastFrameTime >= FRAME_DELAY_MS) {
-    frame = (frame + 1) % 9;
-    needsRedraw = true;
-    lastFrameTime = now;
-  }
-  
-  // Dibujar el frame actual
-  if (needsRedraw) {
-    // Borrar área del hipopótamo
-    eraseKeepCursor(50, 55, 81, 81);
-    
-    // Dibujar frame actual
-    switch (frame) {
-      case 0: display.drawBitmap(65, 70, hippoBitMap60, 60, 60, SH110X_WHITE); break;
-      case 1: display.drawBitmap(65, 70, hippoBitMap61, 61, 61, SH110X_WHITE); break;
-      case 2: display.drawBitmap(65, 70, hippoBitMap62, 62, 62, SH110X_WHITE); break;
-      case 3: display.drawBitmap(65, 70, hippoBitMap63, 63, 63, SH110X_WHITE); break;
-      case 4: display.drawBitmap(65, 70, hippoBitMap64, 64, 64, SH110X_WHITE); break;
-      case 5: display.drawBitmap(65, 70, hippoBitMap63, 63, 63, SH110X_WHITE); break;
-      case 6: display.drawBitmap(65, 70, hippoBitMap62, 62, 62, SH110X_WHITE); break;
-      case 7: display.drawBitmap(65, 70, hippoBitMap61, 61, 61, SH110X_WHITE); break;
-      case 8: display.drawBitmap(65, 70, hippoBitMap60, 60, 60, SH110X_WHITE); break;
-    }
-    
-    display.display();
-    needsRedraw = false;
-  }
-  
-  return true;
 }
 
-bool animateHippoWithZzz() {
-  static unsigned long lastFrameTime = 0;
-  static unsigned long lastZzzSpawnTime = 0;
-  static int frame = 0;
-  
-  // Sistema de partículas MEJORADO
-  #define MAX_ZZZ 5  // Menos ZZZ para que no sea caótico
-  static struct {
-    int y;
-    int prevY;  // Para borrar la posición anterior
-    bool active;
-  } zzzParticles[MAX_ZZZ];
-  
-  static bool initialized = false;
-  
-  // CONFIGURACIÓN MEJORADA
-  const unsigned long FRAME_DELAY = 350;     // Hipopótamo normal
-  const unsigned long ZZZ_SPAWN_DELAY = 400; // Nueva ZZZ cada 400ms (RITMO BUENO)
-  const int ZZZ_SPEED = 2;                   // Velocidad SUAVE (antes era 3)
-  const int ZZZ_START_Y = 95;                // Empezar cerca de la boca
-  const int ZZZ_END_Y = -25;                 // Salir completamente por arriba
-  const int ZZZ_HEIGHT = 25;                 // Altura total de las 3 Z
+static int s_pillTop = -1;      // borde superior de la píldora que se ve ahora (para deslizarla desde ahí)
 
-  unsigned long now = millis();
-  
-  // INICIALIZACIÓN
-  if (!initialized) {
-    for (int i = 0; i < MAX_ZZZ; i++) {
-      zzzParticles[i].active = false;
-      zzzParticles[i].y = 0;
-      zzzParticles[i].prevY = 0;
+void Ui_list(const char *title, const char *right, const String *rows, const bool *markers, int nRows, int sel,
+             int total, int top, bool first, int y0, int pitch, const char *hintA, const char *hintB) {
+  if (sel < 0) sel = 0;
+  if (sel >= nRows) sel = nRows - 1;
+  const int target = y0 + sel * pitch;
+  const int from = (first || s_pillTop < 0) ? target : s_pillTop;
+  const int frames = (from == target) ? 1 : 3;
+  bool anyMarker = false;
+  if (markers) for (int i = 0; i < nRows; i++) if (markers[i]) anyMarker = true;
+  const bool scroll = total > nRows;
+  for (int f = 1; f <= frames; f++) {
+    float e = frames == 1 ? 1.0f : Ease_outCubic(f / (float)frames);
+    int py = Anim_lerp(from, target, e);
+    display.clearDisplay();
+    drawTitleBar(title, right);
+    display.setTextSize(1);
+    display.setTextColor(SH110X_WHITE);
+    for (int i = 0; i < nRows; i++) {
+      int bt = y0 + i * pitch;
+      if (markers && markers[i]) display.fillCircle(6, bt + 6, 2, SH110X_WHITE);
+      display.setCursor(anyMarker ? 13 : 8, bt + 3);
+      display.print(rows[i]);
     }
-    initialized = true;
+    xorPill(2, py, SCREEN_WIDTH - (scroll ? 10 : 4), 13);
+    if (hintA && hintB) Ui_hintBar("A", hintA, "B", hintB);
+    else if (hintA)     Ui_hintBar("A", hintA);
+    else if (hintB)     Ui_hintBar("B", hintB);
+    if (scroll) {                                       // barra de desplazamiento: carril fino y asa
+      int trackH = nRows * pitch - 1;
+      for (int yy = 0; yy < trackH; yy += 2) display.drawPixel(125, y0 + yy, SH110X_WHITE);
+      int th = trackH * nRows / total; if (th < 6) th = 6;
+      int ty = y0 + ((trackH - th) * top) / (total - nRows);
+      display.fillRect(124, ty, 3, th, SH110X_WHITE);
+    }
+    if (f < frames) Anim_present(32); else display.display();
   }
-  
-  // 1. ANIMACIÓN DEL HIPOPÓTAMO
-  if (now - lastFrameTime >= FRAME_DELAY) {
-    // Borrar solo el área del hipopótamo (NO las ZZZ)
-    display.fillRect(65, 70, 60, 60, SH110X_BLACK);
-    
-    frame = (frame + 1) % 9;
-    
-    switch (frame) {
-      case 0: display.drawBitmap(65, 70, hippoBitMap60, 60, 60, SH110X_WHITE); break;
-      case 1: display.drawBitmap(65, 70, hippoBitMap61, 61, 61, SH110X_WHITE); break;
-      case 2: display.drawBitmap(65, 70, hippoBitMap62, 62, 62, SH110X_WHITE); break;
-      case 3: display.drawBitmap(65, 70, hippoBitMap63, 63, 63, SH110X_WHITE); break;
-      case 4: display.drawBitmap(65, 70, hippoBitMap64, 64, 64, SH110X_WHITE); break;
-      case 5: display.drawBitmap(65, 70, hippoBitMap63, 63, 63, SH110X_WHITE); break;
-      case 6: display.drawBitmap(65, 70, hippoBitMap62, 62, 62, SH110X_WHITE); break;
-      case 7: display.drawBitmap(65, 70, hippoBitMap61, 61, 61, SH110X_WHITE); break;
-      case 8: display.drawBitmap(65, 70, hippoBitMap60, 60, 60, SH110X_WHITE); break;
-    }
-    
-    lastFrameTime = now;
-  }
-  
-  // 2. GENERAR NUEVAS ZZZ (con ritmo)
-  if (now - lastZzzSpawnTime >= ZZZ_SPAWN_DELAY) {
-    // Buscar slot libre
-    for (int i = 0; i < MAX_ZZZ; i++) {
-      if (!zzzParticles[i].active) {
-        zzzParticles[i].y = ZZZ_START_Y;
-        zzzParticles[i].prevY = ZZZ_START_Y;
-        zzzParticles[i].active = true;
-        break;
-      }
-    }
-    lastZzzSpawnTime = now;
-  }
-  
-  // 3. PRIMERO: BORRAR TODAS LAS ZZZ ANTERIORES
-  for (int i = 0; i < MAX_ZZZ; i++) {
-    if (zzzParticles[i].active) {
-      // Solo borrar si la posición anterior era visible
-      if (zzzParticles[i].prevY >= 0 && zzzParticles[i].prevY <= 128) {
-        int ey = zzzParticles[i].prevY - 16, eh = ZZZ_HEIGHT;
-        if (ey < 8) { eh -= (8 - ey); ey = 8; }   // la franja de estado (y<8) no se toca
-        if (eh > 0) eraseKeepCursor(50, ey, 20, eh);
-      }
-    }
-  }
-  
-  // 4. MOVER TODAS LAS ZZZ
-  for (int i = 0; i < MAX_ZZZ; i++) {
-    if (zzzParticles[i].active) {
-      // Guardar posición anterior antes de mover
-      zzzParticles[i].prevY = zzzParticles[i].y;
-      
-      // Mover hacia arriba
-      zzzParticles[i].y -= ZZZ_SPEED;
-      
-      // Si sale completamente de pantalla, desactivar
-      if (zzzParticles[i].y <= ZZZ_END_Y) {
-        zzzParticles[i].active = false;
-      }
-    }
-  }
-  
-  // 5. DIBUJAR TODAS LAS ZZZ NUEVAS
-  display.setTextSize(1);
-  display.setTextColor(SH110X_WHITE);
-  
-  for (int i = 0; i < MAX_ZZZ; i++) {
-    if (zzzParticles[i].active && zzzParticles[i].y >= 0 && zzzParticles[i].y <= 128) {
-      // Dibujar las 3 Z en cascada
-      // (solo por debajo de la franja de estado, y>=8: ahi van la bateria, la hora y la presencia)
-      int zy = zzzParticles[i].y;
-      if (zy >= 8)      { display.setCursor(60, zy);      display.print("Z"); }
-      if (zy - 8 >= 8)  { display.setCursor(55, zy - 8);  display.print("Z"); }
-      if (zy - 16 >= 8) { display.setCursor(50, zy - 16); display.print("Z"); }
-    }
-  }
-  
-  // 6. ACTUALIZAR PANTALLA
-  display.display();
-  
-  return false;
-}
-void animateHippoAproaching() {
-  static int frame = 0;    // Control del frame de animación
-  static int size = 60;    // Tamaño inicial del hipopótamo
-  static int posX = 65;    // Coordenada X inicial
-  static int posY = 70;    // Coordenada Y inicial
-
-  display.clearDisplay();//limpia la pantalla antes de empezar
-
-  while (size <= 110) {    // Bucle para completar toda la animación
-    // Borra el área dinámica del hipopótamo
-    display.fillRect(posX - 5, posY - 5, size + 10, size + 10, SH110X_BLACK);
-
-    // Selecciona el bitmap según el tamaño y el frame actual
-    if (frame % 2 == 0) {
-      // Hipopótamo normal
-      switch (size) {
-        case 60: display.drawBitmap(posX, posY, hippoBitMap60, size, size, SH110X_WHITE); break;
-        case 65: display.drawBitmap(posX, posY, hippoBitMap65, size, size, SH110X_WHITE); break;
-        case 70: display.drawBitmap(posX, posY, hippoBitMap70, size, size, SH110X_WHITE); break;
-        case 75: display.drawBitmap(posX, posY, hippoBitMap75, size, size, SH110X_WHITE); break;
-        case 80: display.drawBitmap(posX, posY, hippoBitMap80, size, size, SH110X_WHITE); break;
-        case 85: display.drawBitmap(posX, posY, hippoBitMap85, size, size, SH110X_WHITE); break;
-        case 90: display.drawBitmap(posX, posY, hippoBitMap90, size, size, SH110X_WHITE); break;
-        case 95: display.drawBitmap(posX, posY, hippoBitMap95, size, size, SH110X_WHITE); break;
-        case 100: display.drawBitmap(posX, posY, hippoBitMap100, size, size, SH110X_WHITE); break;
-        case 105: display.drawBitmap(posX, posY, hippoBitMap105, size, size, SH110X_WHITE); break;
-        case 110: display.drawBitmap(posX, posY, hippoBitMap110, size, size, SH110X_WHITE); break;
-      }
-    } else {
-      // Hipopótamo invertido
-      switch (size) {
-        case 60: display.drawBitmap(posX, posY, hippoBitMapInv60, size, size, SH110X_WHITE); break;
-        case 65: display.drawBitmap(posX, posY, hippoBitMapInv65, size, size, SH110X_WHITE); break;
-        case 70: display.drawBitmap(posX, posY, hippoBitMapInv70, size, size, SH110X_WHITE); break;
-        case 75: display.drawBitmap(posX, posY, hippoBitMapInv75, size, size, SH110X_WHITE); break;
-        case 80: display.drawBitmap(posX, posY, hippoBitMapInv80, size, size, SH110X_WHITE); break;
-        case 85: display.drawBitmap(posX, posY, hippoBitMapInv85, size, size, SH110X_WHITE); break;
-        case 90: display.drawBitmap(posX, posY, hippoBitMapInv90, size, size, SH110X_WHITE); break;
-        case 95: display.drawBitmap(posX, posY, hippoBitMapInv95, size, size, SH110X_WHITE); break;
-        case 100: display.drawBitmap(posX, posY, hippoBitMapInv100, size, size, SH110X_WHITE); break;
-        case 105: display.drawBitmap(posX, posY, hippoBitMapInv105, size, size, SH110X_WHITE); break;
-        case 110: display.drawBitmap(posX, posY, hippoBitMapInv110, size, size, SH110X_WHITE); break;
-      }
-    }
-
-    // Actualiza la pantalla
-    display.display();
-
-    // Avanza el frame
-    frame++;
-
-    // Incrementa el tamaño del hipopótamo y ajusta su posición en diagonal hacia arriba a la izquierda
-    if (frame % 2 == 0) {
-      size += 5; // Incrementa el tamaño
-      posX -= 4; // Desplaza hacia la izquierda
-      posY -= 4; // Desplaza hacia arriba
-    }
-
-    // Pausa para la animación
-    delay(225);
-  }
-
-  // Si el tamaño es el máximo (110x110)
-  display.setCursor(0, 25);
-  display.setTextSize(1);
-  display.setTextColor(SH110X_WHITE);
-  display.print("Muacky :)");
-  display.display();
-
-  // Pausa de 2.5 segundos mirando al usuario
-  delay(2500);
-
-  // Borra toda la pantalla antes de reiniciar
-  display.clearDisplay();
-
-  // Reinicia valores
-  size = 60;
-  posX = 65;
-  posY = 70;
-  frame = 0;
+  s_pillTop = target;
 }
 
-void animateHippoRetreating() {
-  static int frameR = 0;      // Control del frame de animación
-  static int sizeR = 110;     // Tamaño inicial del hipopótamo
-  static int posXR = 25;      // Coordenada X inicial
-  static int posYR = 30;      // Coordenada Y inicial
+static int s_gridSel = -1;
 
-  while (sizeR > 60) {  // Mantén la animación activa hasta que alcance el tamaño mínimo
-    // Borra el área dinámica del hipopótamo
-    display.fillRect(posXR - 5, posYR - 5, sizeR + 10, sizeR + 10, SH110X_BLACK);
-
-    // Selecciona el bitmap según el tamaño y el frame actual
-    if (frameR % 2 == 0) {
-      switch (sizeR) {
-        case 110: display.drawBitmap(posXR, posYR, hippoBitMap110, sizeR, sizeR, SH110X_WHITE); break;
-        case 105: display.drawBitmap(posXR, posYR, hippoBitMap105, sizeR, sizeR, SH110X_WHITE); break;
-        case 100: display.drawBitmap(posXR, posYR, hippoBitMap100, sizeR, sizeR, SH110X_WHITE); break;
-        case 95: display.drawBitmap(posXR, posYR, hippoBitMap95, sizeR, sizeR, SH110X_WHITE); break;
-        case 90: display.drawBitmap(posXR, posYR, hippoBitMap90, sizeR, sizeR, SH110X_WHITE); break;
-        case 85: display.drawBitmap(posXR, posYR, hippoBitMap85, sizeR, sizeR, SH110X_WHITE); break;
-        case 80: display.drawBitmap(posXR, posYR, hippoBitMap80, sizeR, sizeR, SH110X_WHITE); break;
-        case 75: display.drawBitmap(posXR, posYR, hippoBitMap75, sizeR, sizeR, SH110X_WHITE); break;
-        case 70: display.drawBitmap(posXR, posYR, hippoBitMap70, sizeR, sizeR, SH110X_WHITE); break;
-        case 65: display.drawBitmap(posXR, posYR, hippoBitMap65, sizeR, sizeR, SH110X_WHITE); break;
-        case 60: display.drawBitmap(posXR, posYR, hippoBitMap60, sizeR, sizeR, SH110X_WHITE); break;
-      }
-    } else {
-      switch (sizeR) {
-        case 110: display.drawBitmap(posXR, posYR, hippoBitMapInv110, sizeR, sizeR, SH110X_WHITE); break;
-        case 105: display.drawBitmap(posXR, posYR, hippoBitMapInv105, sizeR, sizeR, SH110X_WHITE); break;
-        case 100: display.drawBitmap(posXR, posYR, hippoBitMapInv100, sizeR, sizeR, SH110X_WHITE); break;
-        case 95: display.drawBitmap(posXR, posYR, hippoBitMapInv95, sizeR, sizeR, SH110X_WHITE); break;
-        case 90: display.drawBitmap(posXR, posYR, hippoBitMapInv90, sizeR, sizeR, SH110X_WHITE); break;
-        case 85: display.drawBitmap(posXR, posYR, hippoBitMapInv85, sizeR, sizeR, SH110X_WHITE); break;
-        case 80: display.drawBitmap(posXR, posYR, hippoBitMapInv80, sizeR, sizeR, SH110X_WHITE); break;
-        case 75: display.drawBitmap(posXR, posYR, hippoBitMapInv75, sizeR, sizeR, SH110X_WHITE); break;
-        case 70: display.drawBitmap(posXR, posYR, hippoBitMapInv70, sizeR, sizeR, SH110X_WHITE); break;
-        case 65: display.drawBitmap(posXR, posYR, hippoBitMapInv65, sizeR, sizeR, SH110X_WHITE); break;
-        case 60: display.drawBitmap(posXR, posYR, hippoBitMapInv60, sizeR, sizeR, SH110X_WHITE); break;
-      }
+void Ui_iconGrid(const char *title, const char *const *names, const unsigned char *const *icons, int n, int sel, bool first) {
+  if (sel < 0) sel = 0;
+  if (sel >= n) sel = n - 1;
+  const int cols = 3, rows = (n + cols - 1) / cols;
+  const int cw = 40, ch = rows <= 2 ? 40 : 30;
+  const int gx = (SCREEN_WIDTH - cols * cw) / 2;
+  const int gy = rows <= 2 ? 22 : 17;
+  const int from = (first || s_gridSel < 0) ? sel : s_gridSel;
+  const int frames = (from == sel) ? 1 : 3;
+  for (int f = 1; f <= frames; f++) {
+    float e = frames == 1 ? 1.0f : Ease_outBack(f / (float)frames);
+    int fx = gx + (from % cols) * cw, fy = gy + (from / cols) * ch;
+    int tx = gx + (sel % cols) * cw,  ty = gy + (sel / cols) * ch;
+    int px = Anim_lerp(fx, tx, e), py = Anim_lerp(fy, ty, e);
+    display.clearDisplay();
+    drawTitleBar(title);
+    for (int i = 0; i < n; i++) {
+      int x = gx + (i % cols) * cw + (cw - 20) / 2;
+      int y = gy + (i / cols) * ch + (ch - 20) / 2;
+      display.drawBitmap(x, y, icons[i], 20, 20, SH110X_WHITE);
     }
-
-    // Actualiza la pantalla
-    display.display();
-
-    // Decrementa el tamaño del hipopótamo y ajusta su posición en diagonal hacia abajo a la derecha
-    sizeR -= 5;
-    posXR += 4;
-    posYR += 4;
-
-    // Avanza el frame
-    frameR++;
-
-    // Pausa para la animación
-    delay(225);
+    xorPill(px + 3, py + 3, cw - 6, ch - 6);
+    Ui_center(names[sel], 116, 1);
+    if (f < frames) Anim_present(32); else display.display();
   }
-
-  // Reinicia valores
-  sizeR = 110;
-  posXR = 25;
-  posYR = 30;
-  frameR = 0;
-}
-
-bool animateHippoBonked() {
-  static enum {
-    STATE_INIT,
-    STATE_BONK_1_WITH_STICK,
-    STATE_BONK_1_CLEAR,
-    STATE_BONK_2_WITH_STICK,
-    STATE_BONK_2_CLEAR,
-    STATE_BONK_3_WITH_STICK,
-    STATE_BONK_3_CLEAR,
-    STATE_FLIPPED_HIPPO,
-    STATE_DONE
-  } animState = STATE_INIT;
-  
-  static unsigned long stateStartTime = 0;
-  static int posX = 65;
-  static int posY = 70;
-  static int bonkCount = 0;
-
-  unsigned long now = millis();
-  bool animationFinished = false;
-
-  switch (animState) {
-    
-    // ----------------------------------------------------
-    case STATE_INIT:
-      // Reinicializar variables
-      posX = 65;
-      posY = 70;
-      bonkCount = 0;
-      animState = STATE_BONK_1_WITH_STICK;
-      stateStartTime = now;
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_BONK_1_WITH_STICK:
-      // Primer golpe con palo (400ms)
-      if (now - stateStartTime >= 400) {
-        // Dibujar palo
-        for (int j = 0; j < 4; j++) {
-          display.drawLine(posX - 30 + j, posY + 15 + j, posX + 5 + j, posY - 15 + j, SH110X_WHITE);
-        }
-        
-        // Dibujar texto "bonk"
-        display.setCursor(posX + 10, posY - 10);
-        display.print("bonk");
-        
-        // Dibujar hipopótamo normal
-        display.drawBitmap(posX, posY, hippoBitMap60, 60, 60, SH110X_WHITE);
-        display.display();
-        
-        bonkCount++;
-        animState = STATE_BONK_1_CLEAR;
-        stateStartTime = now;
-      }
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_BONK_1_CLEAR:
-      // Limpiar palo y texto (100ms)
-      if (now - stateStartTime >= 100) {
-        // Borrar palo
-        for (int j = 0; j < 4; j++) {
-          display.drawLine(posX - 30 + j, posY + 15 + j, posX + 5 + j, posY - 15 + j, SH110X_BLACK);
-        }
-        
-        // Borrar texto
-        display.fillRect(posX + 10, posY - 10, 40, 10, SH110X_BLACK);
-        
-        // Volver a dibujar hipopótamo (sin palo)
-        display.drawBitmap(posX, posY, hippoBitMap60, 60, 60, SH110X_WHITE);
-        display.display();
-        
-        animState = STATE_BONK_2_WITH_STICK;
-        stateStartTime = now;
-      }
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_BONK_2_WITH_STICK:
-      // Segundo golpe con palo (400ms)
-      if (now - stateStartTime >= 400) {
-        // Dibujar palo
-        for (int j = 0; j < 4; j++) {
-          display.drawLine(posX - 30 + j, posY + 15 + j, posX + 5 + j, posY - 15 + j, SH110X_WHITE);
-        }
-        
-        // Dibujar texto "bonk"
-        display.setCursor(posX + 10, posY - 10);
-        display.print("bonk");
-        
-        // Dibujar hipopótamo
-        display.drawBitmap(posX, posY, hippoBitMap60, 60, 60, SH110X_WHITE);
-        display.display();
-        
-        bonkCount++;
-        animState = STATE_BONK_2_CLEAR;
-        stateStartTime = now;
-      }
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_BONK_2_CLEAR:
-      // Limpiar palo y texto (100ms)
-      if (now - stateStartTime >= 100) {
-        // Borrar palo
-        for (int j = 0; j < 4; j++) {
-          display.drawLine(posX - 30 + j, posY + 15 + j, posX + 5 + j, posY - 15 + j, SH110X_BLACK);
-        }
-        
-        // Borrar texto
-        display.fillRect(posX + 10, posY - 10, 40, 10, SH110X_BLACK);
-        
-        // Dibujar hipopótamo
-        display.drawBitmap(posX, posY, hippoBitMap60, 60, 60, SH110X_WHITE);
-        display.display();
-        
-        animState = STATE_BONK_3_WITH_STICK;
-        stateStartTime = now;
-      }
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_BONK_3_WITH_STICK:
-      // Tercer golpe con palo (400ms)
-      if (now - stateStartTime >= 400) {
-        // Dibujar palo
-        for (int j = 0; j < 4; j++) {
-          display.drawLine(posX - 30 + j, posY + 15 + j, posX + 5 + j, posY - 15 + j, SH110X_WHITE);
-        }
-        
-        // Dibujar texto "bonk"
-        display.setCursor(posX + 10, posY - 10);
-        display.print("bonk");
-        
-        // Dibujar hipopótamo
-        display.drawBitmap(posX, posY, hippoBitMap60, 60, 60, SH110X_WHITE);
-        display.display();
-        
-        bonkCount++;
-        animState = STATE_BONK_3_CLEAR;
-        stateStartTime = now;
-      }
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_BONK_3_CLEAR:
-      // Limpiar palo y texto final (100ms)
-      if (now - stateStartTime >= 100) {
-        // Borrar palo final
-        for (int j = 0; j < 4; j++) {
-          display.drawLine(posX - 30 + j, posY + 15 + j, posX + 5 + j, posY - 15 + j, SH110X_BLACK);
-        }
-        
-        // Borrar texto final
-        display.fillRect(posX + 10, posY - 10, 40, 10, SH110X_BLACK);
-        display.display();
-        
-        animState = STATE_FLIPPED_HIPPO;
-        stateStartTime = now;
-      }
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_FLIPPED_HIPPO:
-      // Mostrar hipopótamo patas arriba (500ms)
-      if (now - stateStartTime >= 500) {
-        // Borrar hipopótamo anterior
-        display.fillRect(posX, posY, 60, 60, SH110X_BLACK);
-        
-        // Dibujar hipopótamo patas arriba
-        display.drawBitmap(posX, posY, hippoBitMapBonked60, 60, 60, SH110X_WHITE);
-        display.display();
-
-        animState = STATE_DONE;
-        stateStartTime = now;
-      }
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_DONE:
-      // Mantener posición final (1000ms) antes de terminar
-      if (now - stateStartTime >= 1000) {
-        // Resetear para próxima ejecución
-        animState = STATE_INIT;
-        animationFinished = true;
-      }
-      break;
-  }
-  
-  return animationFinished;
-}
-
-bool animateHippoChasingHeart() {
-  static enum {
-    STATE_INIT,
-    STATE_PEEKING,
-    STATE_HEART_FALLING,
-    STATE_CHASING,
-    STATE_JUMPING,
-    STATE_DONE
-  } animState = STATE_INIT;
-  
-  static unsigned long stateStartTime = 0;
-  static int hippoX, hippoY, heartX, heartY;
-
-  unsigned long now = millis();
-  bool animationFinished = false;
-
-  switch (animState) {
-
-    // ----------------------------------------------------
-    case STATE_INIT:
-      // Inicializar variables
-      hippoX = 100;
-      hippoY = 90;
-      heartX = 10;
-      heartY = 64;
-      animState = STATE_PEEKING;
-      stateStartTime = now;
-      // Dibujar posición inicial
-      display.drawBitmap(hippoX, hippoY + 12, hippoBitMap40, 40, 20, SH110X_WHITE);
-      display.display();
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_PEEKING:
-      // El hipopótamo asoma por 500ms
-      if (now - stateStartTime >= 500) {
-        animState = STATE_HEART_FALLING;
-        stateStartTime = now;
-      }
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_HEART_FALLING:
-      // Mover corazón hacia abajo cada 20ms
-      if (now - stateStartTime >= 20) {
-        // Borrar corazón anterior
-        drawHeart(heartX, heartY, SH110X_BLACK);
-        
-        // Mover corazón
-        heartY++;
-        
-        // Dibujar corazón nuevo
-        drawHeart(heartX, heartY, SH110X_WHITE);
-        display.display();
-        
-        stateStartTime = now;
-        
-        // Comprobar si llegó al suelo
-        if (heartY >= hippoY + 15) {
-          // Borrar la cabeza del hipopótamo que asomaba
-          display.fillRect(hippoX, hippoY + 12, 40, 20, SH110X_BLACK);
-          display.display();
-          animState = STATE_CHASING;
-          stateStartTime = now;
-        }
-      }
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_CHASING:
-      // Mover hipopótamo hacia el corazón cada 20ms
-      if (now - stateStartTime >= 20) {
-        // Borrar hipopótamo anterior
-        display.fillRect(hippoX, hippoY, 40, 40, SH110X_BLACK);
-        
-        // Mover hipopótamo hacia la izquierda
-        hippoX--;
-        
-        // Dibujar hipopótamo y corazón
-        display.drawBitmap(hippoX, hippoY, hippoBitMap40, 40, 40, SH110X_WHITE);
-        drawHeart(heartX, heartY, SH110X_WHITE);
-        display.display();
-        
-        stateStartTime = now;
-        
-        // Comprobar si atrapó el corazón
-        if (abs(hippoX - heartX) < 5) {
-          // Borrar corazón
-          drawHeart(heartX, heartY, SH110X_BLACK);
-          display.display();
-          animState = STATE_JUMPING;
-          stateStartTime = now;
-        }
-      }
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_JUMPING: {
-      // Saltos de felicidad (10 saltos = 5 ciclos arriba/abajo)
-      static int jumpCount = 0;
-      static bool jumpingUp = true;
-
-      if (now - stateStartTime >= 150) {
-        // Borrar hipopótamo anterior
-        display.fillRect(hippoX, hippoY, 40, 40, SH110X_BLACK);
-        
-        // Mover arriba o abajo
-        if (jumpingUp) {
-          hippoY -= 10; // Subir
-        } else {
-          hippoY += 10; // Bajar
-        }
-        
-        // Dibujar hipopótamo
-        display.drawBitmap(hippoX, hippoY, hippoBitMap40, 40, 40, SH110X_WHITE);
-        display.display();
-        
-        jumpingUp = !jumpingUp;
-        jumpCount++;
-        stateStartTime = now;
-        
-        if (jumpCount >= 10) { // 5 ciclos completos
-          jumpCount = 0;
-          animState = STATE_DONE;
-          stateStartTime = now;
-        }
-      }
-      break;
-    }
-
-    // ----------------------------------------------------
-    case STATE_DONE:
-      // Limpiar y terminar después de breve pausa
-      if (now - stateStartTime >= 100) {
-        // Borrar el hipopótamo
-        display.fillRect(hippoX, hippoY, 40, 40, SH110X_BLACK);
-        display.display();
-        
-        // Resetear estado para próxima ejecución
-        animState = STATE_INIT;
-        animationFinished = true;
-      }
-      break;
-  }
-  
-  return animationFinished;
+  s_gridSel = sel;
 }
 
 void drawHeart(int x, int y, int color) {
@@ -1017,169 +476,6 @@ void drawUnreadBadge(int n) {
   shownN = n; shownW = w;
 }
 
-bool animateHippoGivingHeart() {
-  static enum {
-    STATE_INIT,
-    STATE_PHASE1_SLOW_MOVE,
-    STATE_PHASE2_FAST_MOVE,
-    STATE_PHASE3_JUMPING,
-    STATE_PAUSE,
-    STATE_CLEANUP,
-    STATE_DONE
-  } animState = STATE_INIT;
-  
-  static unsigned long stateStartTime = 0;
-  static unsigned long lastMoveTime = 0;
-  static int hippoX, hippoY, heartX, heartY;
-  static const int screenWidth = 128;
-  static const int screenHeight = 128;
-  static int mouthOffsetX = -5; // Desplazamiento del corazón en la boca
-  static int mouthOffsetY = 20; // Posición vertical del corazón en la boca
-  static int jumpCounter = 0;
-  static bool heartDrawn = false;
-
-  unsigned long now = millis();
-  bool animationFinished = false;
-
-  switch (animState) {
-    
-    // ----------------------------------------------------
-    case STATE_INIT:
-      // Inicializar variables
-      hippoX = 100;
-      hippoY = 90;
-      heartX = screenWidth / 2 + 10;
-      heartY = 110;
-      jumpCounter = 0;
-      heartDrawn = false;
-      
-      // Dibujar corazón inicial
-      if (!heartDrawn) {
-        drawHeart(heartX, heartY, SH110X_WHITE);
-        display.display();
-        heartDrawn = true;
-      }
-      
-      animState = STATE_PHASE1_SLOW_MOVE;
-      stateStartTime = now;
-      lastMoveTime = now;
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_PHASE1_SLOW_MOVE:
-      // Movimiento lento hacia el corazón (1 pixel cada 50ms)
-      if (now - lastMoveTime >= 50 && hippoX > heartX + 10) {
-        // Borrar área de animación (sin iconos superiores)
-        eraseKeepCursor(0, 50, screenWidth, screenHeight - 50);
-        
-        // Mover hipopótamo
-        hippoX -= 1;
-        
-        // Dibujar hipopótamo y corazón
-        display.drawBitmap(hippoX, hippoY, hippoBitMap40, 40, 40, SH110X_WHITE);
-        drawHeart(heartX, heartY, SH110X_WHITE);
-        display.display();
-        
-        lastMoveTime = now;
-      } 
-      else if (hippoX <= heartX + 10) {
-        // Fin de fase 1
-        animState = STATE_PAUSE;
-        stateStartTime = now;
-      }
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_PAUSE:
-      // Pausa de 1 segundo entre fases
-      if (now - stateStartTime >= 1000) {
-        animState = STATE_PHASE2_FAST_MOVE;
-        stateStartTime = now;
-        lastMoveTime = now;
-      }
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_PHASE2_FAST_MOVE:
-      // Movimiento rápido (5 pixels cada 30ms)
-      if (now - lastMoveTime >= 30 && hippoX > heartX - 5) {
-        // Borrar área de animación
-        eraseKeepCursor(0, 50, screenWidth, screenHeight - 50);
-        
-        // Mover hipopótamo rápidamente
-        hippoX -= 5;
-        
-        // Dibujar hipopótamo y corazón
-        display.drawBitmap(hippoX, hippoY, hippoBitMap40, 40, 40, SH110X_WHITE);
-        drawHeart(heartX, heartY, SH110X_WHITE);
-        display.display();
-        
-        lastMoveTime = now;
-      }
-      else if (hippoX <= heartX - 5) {
-        // Fin de fase 2 - el hipopótamo está en el corazón
-        animState = STATE_PHASE3_JUMPING;
-        stateStartTime = now;
-        lastMoveTime = now;
-      }
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_PHASE3_JUMPING:
-      // Saltitos sincronizados (15 saltos)
-      if (now - lastMoveTime >= 60) {
-        // Borrar área de animación
-        eraseKeepCursor(0, 50, screenWidth, screenHeight - 50);
-        
-        // Saltar arriba o abajo
-        if (jumpCounter % 2 == 0) {
-          hippoY -= 10; // Subir
-        } else {
-          hippoY += 10; // Bajar
-        }
-        
-        // Moverse hacia la izquierda
-        hippoX -= 5;
-        
-        // Dibujar hipopótamo con corazón en la boca
-        display.drawBitmap(hippoX, hippoY, hippoBitMap40, 40, 40, SH110X_WHITE);
-        drawHeart(hippoX + mouthOffsetX, hippoY + mouthOffsetY, SH110X_WHITE);
-        display.display();
-        
-        jumpCounter++;
-        lastMoveTime = now;
-        
-        if (jumpCounter >= 20) { // 10 ciclos completos (arriba/abajo)
-          animState = STATE_CLEANUP;
-          stateStartTime = now;
-        }
-      }
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_CLEANUP:
-      // Borrar área de animación final
-      eraseKeepCursor(0, 50, screenWidth, screenHeight - 50);
-      display.display();
-      
-      animState = STATE_DONE;
-      stateStartTime = now;
-      break;
-    
-    // ----------------------------------------------------
-    case STATE_DONE:
-      // Breve pausa final de 500ms antes de terminar
-      if (now - stateStartTime >= 500) {
-        // Resetear estado para próxima ejecución
-        animState = STATE_INIT;
-        animationFinished = true;
-      }
-      break;
-  }
-  
-  return animationFinished;
-}
-
 void moveCursor() {
   static int stableValue = 0;
   static unsigned long lastPotRead = 0;
@@ -1233,6 +529,7 @@ void moveCursor() {
     if (menuCursorLastX >= 0) paintMenuCursor(menuCursorLastX, SH110X_BLACK);
     paintMenuCursor(cursorX, SH110X_WHITE);
     display.display();
+    if (menuCursorLastX >= 0) hippoReact();     // el hipopotamo reacciona al cambio de opcion (no al repintado inicial)
     menuCursorLastX = cursorX;
   }
 }
@@ -1437,92 +734,20 @@ void drawMorse() {
   display.display();
 }
 
+// Menús de iconos (Instant y Juegos): cuadrícula de 3 columnas con la casilla elegida invertida, que se desliza de un
+// icono al siguiente y muestra el nombre debajo. Solo se repinta cuando cambia la selección (o al forzar al entrar).
 void drawInstantMessagesMenu(int seleccion, bool force) {
-  // Sólo redibujar cuando cambia la selección (o cuando se fuerza al entrar).
   static int lastSel = -1;
   if (!force && seleccion == lastSel) return;
   lastSel = seleccion;
-
-  display.clearDisplay();
-
-  const int cols = 3;
-  const int rows = 3;
-  const int iconSize = 20;
-  const int spacingX = 14;
-  const int spacingY = 20;
-  const int lift = 6;
-
-  int totalWidth = cols * iconSize + (cols - 1) * spacingX;
-  int marginX = max(0, (SCREEN_WIDTH - totalWidth) / 2);
-  int marginY = 10;
-
-  for (int i = 0; i < cols * rows; i++) {
-    if (i >= 8) continue; // hueco si no hay icono
-    int fila = i / cols;
-    int col = i % cols;
-    int x = marginX + col * (iconSize + spacingX);
-    int y = marginY + fila * (iconSize + spacingY);
-
-    if (i == seleccion) {
-      y -= lift;
-      display.setTextSize(1);
-      display.setTextColor(SH110X_WHITE);
-      int textW = strlen(nombresMensajes[i]) * 6;
-      int textX = x + (iconSize / 2) - (textW / 2);
-      textX = constrain(textX, 0, max(0, SCREEN_WIDTH - textW));   // sin cortar la etiqueta
-      int textY = y + iconSize + 2;
-      display.setCursor(textX, textY);
-      display.print(nombresMensajes[i]);
-    }
-
-    display.drawBitmap(x, y, iconosMensajes[i], iconSize, iconSize, SH110X_WHITE);
-  }
-
-  display.display();
+  Ui_iconGrid("Instant", nombresMensajes, iconosMensajes, 8, seleccion, force);
 }
 
 void drawGamesMenu(int seleccion, bool force) {
-  // Sólo redibujar cuando cambia la selección (o cuando se fuerza al entrar).
   static int lastSel = -1;
   if (!force && seleccion == lastSel) return;
   lastSel = seleccion;
-
-  display.clearDisplay();
-
-  const int cols = 3;
-  const int rows = 3;
-  const int iconSize = 20;
-  const int spacingX = 14;
-  const int spacingY = 22;
-  const int lift = 6;
-
-  int totalWidth = cols * iconSize + (cols - 1) * spacingX;
-  int marginX = max(0, (SCREEN_WIDTH - totalWidth) / 2);
-  int marginY = 8;
-
-  for (int i = 0; i < cols * rows; i++) {
-    if (i >= 6) continue;
-    int fila = i / cols;
-    int col = i % cols;
-    int x = marginX + col * (iconSize + spacingX);
-    int y = marginY + fila * (iconSize + spacingY);
-
-    if (i == seleccion) {
-      y -= lift;
-      display.setTextSize(1);
-      display.setTextColor(SH110X_WHITE);
-      int textW = strlen(nombresJuegos[i]) * 6;
-      int textX = x + (iconSize / 2) - (textW / 2);
-      textX = constrain(textX, 0, max(0, SCREEN_WIDTH - textW));   // "Tetris Coop" se cortaba por la izquierda
-      int textY = y + iconSize + 2;
-      display.setCursor(textX, textY);
-      display.print(nombresJuegos[i]);
-    }
-
-    display.drawBitmap(x, y, iconosJuegos[i], iconSize, iconSize, SH110X_WHITE);
-  }
-
-  display.display();
+  Ui_iconGrid("Juegos", nombresJuegos, iconosJuegos, 6, seleccion, force);
 }
 
 void updateHippoAnimation() {
@@ -1545,7 +770,7 @@ void updateHippoAnimation() {
 
     // LIMPIAR PANTALLA SI ES NECESARIO
     if (needsCleanup) {
-        eraseKeepCursor(20, 50, 88, 75); // Área de animaciones
+        eraseKeepCursor(0, 56, 128, 72); // Área de animaciones
         display.display();
         needsCleanup = false;
         currentAnimation = ANIM_NORMAL;
@@ -1554,7 +779,7 @@ void updateHippoAnimation() {
     // 1. Animaciones forzadas (máxima prioridad)
     if (forcedAnimation != ANIM_NONE) {
         // Limpiar antes de nueva animación
-        eraseKeepCursor(20, 50, 88, 75);
+        eraseKeepCursor(0, 56, 128, 72);
         display.display();
         
         currentAnimation = forcedAnimation;
@@ -1596,7 +821,7 @@ void updateHippoAnimation() {
     if (inactiveTime > 20000) {
         if (!wasSleeping) {
             // Limpiar antes de sueño
-            eraseKeepCursor(20, 50, 88, 75);
+            eraseKeepCursor(0, 56, 128, 72);
             display.display();
             
             currentAnimation = ANIM_SLEEPY;
@@ -1634,7 +859,7 @@ void updateHippoAnimation() {
 
 void triggerAnimation(HippoAnimation anim) {
     // Limpiar área de animación antes de nueva animación
-    eraseKeepCursor(20, 50, 88, 75);
+    eraseKeepCursor(0, 56, 128, 72);
     display.display();
     
     forcedAnimation = anim;

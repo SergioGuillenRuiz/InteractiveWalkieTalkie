@@ -29,11 +29,11 @@ wait 250
 expect text kissy
 in 0 morse down
 in 120 morse up
-in 1100 finish down
-in 1220 finish up
-run 1700
+in 2200 finish down      # B: salir de la pantalla de resultado (la animacion de salida dura ~1,2 s y se salta con cualquier boton)
+in 2320 finish up
+run 3000
 expect serial Enviando: kissy
-waitfor serial 1700 5300 Reintento msg 1   # el reintento sale a los 3,5-6,5 s del envio (5 s +-1,5 s de dispersion; ya pasaron ~1,8 s)
+waitfor serial 400 4200 Reintento msg 1   # el reintento sale a los 3,5-6,5 s del envio (5 s +-1,5 s de dispersion; ya pasaron ~2,9 s)
 print Reintento: el mensaje sin confirmar se retransmite
 
 # --- OUTBOX PERSISTENTE: el pendiente sobrevive a un reinicio en frio ---

@@ -9,6 +9,7 @@
 #include "Frasero.h"
 #include "Clock.h"
 #include "Pairing.h"
+#include "Anim.h"
 #include "Chat.h"
 
 #if defined(ESP8266)
@@ -63,6 +64,13 @@ void setup() {
   Serial.print("[ID] Equipo #"); Serial.println(Device_id());
 
   Lora_begin();
+
+#if defined(ESP8266)
+  // Saludo de arranque: el hipopotamo se acerca, dice "Muacky :)" y se aleja hasta su sitio del menu (cualquier boton lo
+  // salta). Solo en la placa: el simulador la lanza con el comando "splash" (los tests arrancan directos al menu).
+  Anim_bootSplash();
+  lastInteraction = millis();
+#endif
 }
 
 // ============================================================

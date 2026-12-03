@@ -1,5 +1,5 @@
-#ifndef CRYPTO_H
-#define CRYPTO_H
+#ifndef CRYPTO_LITE_H
+#define CRYPTO_LITE_H
 
 #include <Arduino.h>
 

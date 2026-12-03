@@ -64,9 +64,9 @@ wait 500
 expect text Historial
 pot 0
 wait 400
-expect pixel 5 23 off           # fila 0 (SELECCIONADA: pildora blanca): punto NEGRO de "nuevo" en su centro
-expect pixel 3 36 on            # fila 1: circulo blanco de "nuevo" (el cuadrado normal no llega a x=3)
-expect pixel 3 49 on            # fila 2
+expect pixel 6 23 off           # fila 0 (SELECCIONADA: pildora blanca): punto NEGRO de "nuevo" en su centro
+expect pixel 4 38 on            # fila 1: circulo blanco de "nuevo" (el texto normal empieza en x=13, no hay nada en x=4)
+expect pixel 4 53 on            # fila 2
 shot unread_historial
 print Historial: las tres filas llevan el punto de nuevo
 in 0 finish down
@@ -162,10 +162,14 @@ chatmsg 50 35 m5
 run 300
 chatmsg 50 36 m6
 run 300
-expect serial no leidos: 6
-pot 350                         # columna Hist del menu; en la lista cae en la fila 3 (no hace falta desplazarse)
+chatmsg 50 37 m7
+run 300
+chatmsg 50 38 m8
+run 300
+expect serial no leidos: 8
+pot 350                         # columna Hist del menu; en la lista cae en una fila visible (no hace falta desplazarse)
 wait 300
-tap morse                       # abrir el Historial: se ven las filas 0..3
+tap morse                       # abrir el Historial: se ven las filas 0..5 (la lista muestra 6)
 wait 500
 in 0 finish down                # y salir sin desplazarse
 in 200 finish up
@@ -174,7 +178,7 @@ expect serial leidos; quedan sin leer: 2
 pot 80
 wait 800
 expect pixel 87 13 on           # siguen 2 sin leer
-print Solo se marcan los mensajes cuya fila llego a verse (6 -> 2)
+print Solo se marcan los mensajes cuya fila llego a verse (8 -> 2)
 
 # --- Desplazarse hasta el final de la lista los marca todos ---
 pot 512
