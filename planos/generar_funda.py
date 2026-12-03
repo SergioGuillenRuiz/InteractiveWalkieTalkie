@@ -57,6 +57,8 @@ PARED = 1.6
 SUELO = 1.6
 PIEL = 1.6               # grosor de la tapa
 HOLG = 0.4               # holgura entre modulos
+USB_W = 12.6             # abertura de los USB (ancho, Y): holgura sobre el sobremoldeado de un enchufe USB-C (12,35 mm)
+USB_H = 6.8              # abertura de los USB (alto, Z): 1,0 mm de tabique entre las dos aberturas
 POSTE = 4.6              # poste de las esquinas (tornillo M2 autorroscante)
 COL_CTRL = 14.0          # ancho de la columna de controles
 RADIO_EXT = 3.0
@@ -130,6 +132,8 @@ CAR_X0 = CAR_X1 - MODULOS["cargador"]["w"]
 CAR_Y1 = LORA_Y0 - HOLG
 CAR_Y0 = CAR_Y1 - MODULOS["cargador"]["h"]
 CAR_YC = (CAR_Y0 + CAR_Y1) / 2
+Z_USB_CARGADOR = Z["bat0"] + 1.0 + 1.3       # eje del conector USB del cargador
+Z_USB_MCU = Z["mcu0"] + 1.6 + 1.3            # eje del micro-USB del NodeMCU (placa de 1,6 + mitad del conector)
 # antena interna y interruptor (capa media)
 ANT_X0, ANT_X1 = -HX + POSTE + HOLG, HX - POSTE - HOLG
 ANT_Y0, ANT_Y1 = HY - ANTENA["h"], HY
@@ -146,7 +150,7 @@ COLUMNAS = [
 # ventanas de cableado de la bandeja (x0, x1, y0, y1)
 VENTANAS = [
     (-HX + 2.2, -HX + 6.2, 9.5, 14.0),                            # sube los cables de la bateria hacia el interruptor y la placa
-    (LORA_X0 + 1.0, LORA_X0 + 10.0, -HY + 1.0, -HY + 5.0),        # hacia el cargador
+    (LORA_X0 + 1.0, LORA_X0 + 10.0, -HY + 1.4, -HY + 5.0),        # hacia el cargador (deja 1,0 mm de borde: sin paredes de 0,6 mm)
 ]
 
 
@@ -237,11 +241,11 @@ def crear_base():
     r.caja(BAT_X0 - 1.4, BAT_X0 - 0.2, -2.0, 2.0, Z["suelo"], Z["suelo"] + 2.4)
     r.caja(LORA_X1 + 0.2, LORA_X1 + 1.2, LORA_Y0 + 4, LORA_Y1 - 4, Z["suelo"], Z["suelo"] + 2.0)
     r.caja(CAR_X0 + 6, CAR_X1 - 6, CAR_Y0 - 1.4, CAR_Y0 - 0.2, Z["suelo"], Z["suelo"] + 2.0)
-    # USB del cargador (pared derecha, a la altura de su conector) y USB del NodeMCU (encima, sobre la bandeja)
-    zc = Z["bat0"] + 1.0 + 1.3
-    r.caja(HX - 0.2, HX + PARED + 0.2, CAR_YC - 4.8, CAR_YC + 4.8, snap(zc - 2.2, PZ), snap(zc + 2.2, PZ), False)
-    zm = Z["mcu0"] + 1.6 + 1.3
-    r.caja(HX - 0.2, HX + PARED + 0.2, -4.8, 4.8, snap(zm - 2.2, PZ), snap(zm + 2.2, PZ), False)
+    # USB del cargador (pared derecha, a la altura de su conector) y USB del NodeMCU (encima, sobre la bandeja).
+    # Las aberturas dejan pasar el sobremoldeado del enchufe, no solo el metal del conector.
+    zc, zm = Z_USB_CARGADOR, Z_USB_MCU
+    r.caja(HX - 0.2, HX + PARED + 0.2, CAR_YC - USB_W / 2, CAR_YC + USB_W / 2, snap(zc - USB_H / 2, PZ), snap(zc + USB_H / 2, PZ), False)
+    r.caja(HX - 0.2, HX + PARED + 0.2, -USB_W / 2, USB_W / 2, snap(zm - USB_H / 2, PZ), snap(zm + USB_H / 2, PZ), False)
     # palanca del interruptor (pared izquierda)
     zs = Z["mcu0"] + MODULOS["interruptor"]["t"] / 2
     r.caja(-HX - PARED - 0.2, -HX + 0.2, SW_Y - 1.8, SW_Y + 1.8, snap(zs - 0.9, PZ), snap(zs + 0.9, PZ), False)
@@ -281,6 +285,9 @@ def crear_tapa():
         for sy in (-1, 1):
             x0, x1, y0, y1 = poste_rect(sx, sy)
             libres &= ~((r.xs[:, None] > x0 - 0.4) & (r.xs[:, None] < x1 + 0.4) & (r.ys[None, :] > y0 - 0.4) & (r.ys[None, :] < y1 + 0.4))
+    p = MODULOS["potenciometro"]                                   # ni sobre el cuerpo del potenciometro (+0,4 mm de holgura)
+    libres &= ~((r.xs[:, None] > CTRL_X - p["w"] / 2 - 0.4) & (r.xs[:, None] < CTRL_X + p["w"] / 2 + 0.4) &
+                (r.ys[None, :] > SLOT_Y - p["h"] / 2 - 0.4) & (r.ys[None, :] < SLOT_Y + p["h"] / 2 + 0.4))
     r.extruir(anillo & libres, Z["borde"] - 0.8, Z["borde"])
     # ventana del OLED
     r.caja(OLED_CX - VENTANA / 2, OLED_CX + VENTANA / 2, -VENTANA / 2, VENTANA / 2, Z["borde"] - 0.2, Z["tapa1"] + PZ, False)
@@ -307,7 +314,11 @@ def crear_tapa():
             x0, x1, y0, y1 = poste_rect(sx, sy)
             cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
             r.cilindro("z", cx, cy, 1.2, Z["borde"] - 1.0, Z["tapa1"] + PZ, False)
-            r.cilindro("z", cx, cy, 2.1, Z["tapa1"] - 0.6, Z["tapa1"] + PZ, False)
+            # avellanado conico (embudo de 2,0 a 1,3 mm de radio a traves de toda la piel): la tapa se imprime boca abajo y
+            # cada capa solo vuela 0,1 mm sobre la anterior (el limite sin soporte son 0,2 mm = 45 grados), asi que
+            # no hace falta ningun soporte dentro del agujero. La cabeza del M2 se asienta en el cono.
+            for k in range(8):
+                r.cilindro("z", cx, cy, 2.0 - 0.1 * k, Z["tapa1"] - PZ * (k + 1), Z["tapa1"] + (PZ if k == 0 else -PZ * k), False)
     return r
 
 
@@ -705,8 +716,8 @@ def resumen():
             IX, IY, Z["bat0"], Z["bat1"], Z["band0"], Z["mcu0"], Z["mcu0"], Z["mcu1"], Z["oled0"], Z["oled1"], Z["borde"], Z["tapa1"]),
         "  ventana OLED %.1f x %.1f en x=%.1f; pulsadores en x=%.1f, y=%s; ranura %.1f x %.1f en y=%.1f" % (
             VENTANA, VENTANA, OLED_CX, CTRL_X, BTN_Y, RANURA[0], RANURA[1], SLOT_Y),
-        "  USB cargador en y=%.1f (z %.1f-%.1f); USB NodeMCU en y=0 (z %.1f-%.1f); palanca del interruptor en la pared izquierda" % (
-            CAR_YC, Z["bat0"] + 1.0 + 1.3 - 2.2, Z["bat0"] + 1.0 + 1.3 + 2.2, Z["mcu0"] + 2.9 - 2.2, Z["mcu0"] + 2.9 + 2.2),
+        "  USB cargador en y=%.1f (z %.1f-%.1f); USB NodeMCU en y=0 (z %.1f-%.1f); aberturas %.1f x %.1f mm; palanca del interruptor en la pared izquierda" % (
+            CAR_YC, Z_USB_CARGADOR - USB_H / 2, Z_USB_CARGADOR + USB_H / 2, Z_USB_MCU - USB_H / 2, Z_USB_MCU + USB_H / 2, USB_W, USB_H),
     ]
     return "\n".join(lineas)
 
@@ -727,9 +738,10 @@ def main():
     tb = malla(base)
     tt = malla(tapa)
     tbd = malla(bandeja)
-    sep = OX + 6.0
-    tt_imp = malla(tapa, volteo_z=Z["tapa1"], dx=2 * sep)               # tapa boca abajo
-    tbd_imp = malla(bandeja, dx=sep, dz=-Z["band0"])                     # bandeja plana, al lado de la base
+    sx, sy = OX + 6.0, OY + 6.0                                          # placa de 2 x 2 (123 x 97 mm: cabe en camas de 180 mm)
+    tt_imp = malla(tapa, volteo_z=Z["tapa1"], dx=sx / 2, dy=-sy)         # tapa boca abajo, debajo de las otras dos
+    tbd_imp = malla(bandeja, dx=sx, dz=-Z["band0"])                       # bandeja plana, al lado de la base
+    tb_imp = malla(base, dx=0.0)
     malos = 0
     for nombre, t in (("base", tb), ("bandeja", tbd), ("tapa", tt)):
         ab, rep_, deg = comprobar_malla(t)
@@ -739,7 +751,7 @@ def main():
     escribir_stl(os.path.join(args.salida, "FundaCompacta_Base.stl"), tb, "Funda compacta - base")
     escribir_stl(os.path.join(args.salida, "FundaCompacta_Bandeja.stl"), malla(bandeja, dz=-Z["band0"]), "Funda compacta - bandeja (plana)")
     escribir_stl(os.path.join(args.salida, "FundaCompacta_Tapa.stl"), malla(tapa, volteo_z=Z["tapa1"]), "Funda compacta - tapa (boca abajo)")
-    escribir_stl(os.path.join(args.salida, "FundaCompacta_PlacaImpresion.stl"), np.concatenate([tb, tbd_imp, tt_imp]),
+    escribir_stl(os.path.join(args.salida, "FundaCompacta_PlacaImpresion.stl"), np.concatenate([tb_imp, tbd_imp, tt_imp]),
                  "Funda compacta - placa de impresion")
     escribir_stl(os.path.join(args.salida, "FundaCompacta_Montada.stl"), np.concatenate([tb, tbd, tt]), "Funda compacta - montada")
     vista_previa(os.path.join(args.salida, "FundaCompactaPreview.png"), base, tapa, bandeja, tb, tt, tbd)

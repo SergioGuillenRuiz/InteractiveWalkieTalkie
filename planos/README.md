@@ -21,7 +21,8 @@ La original dejaba fuera el cargador y la antena (esta última, sobresaliendo). 
 Tres piezas impresas y tres capas, de la cara al fondo:
 
 1. **Tapa** (cara): ventana del OLED, agujeros de los pulsadores A y B y ranura del deslizador. Lleva el potenciómetro deslizante
-   pegado por detrás. Se cierra con **4 tornillos M2 × 8** (autorroscantes, en los postes de las esquinas).
+   pegado por detrás. Se cierra con **4 tornillos M2 × 8** (autorroscantes, en los postes de las esquinas; la cabeza se asienta en un
+   avellanado cónico).
 2. **Capa media**, sobre la **bandeja** (pieza aparte, plana, sin soportes): el **NodeMCU** (con su micro-USB a ras de la pared
    derecha, para programar), la **antena interna** pegada a la pared superior y el **interruptor** de la batería en la pared izquierda
    (la palanca asoma por una ranura de 3,6 × 1,8 mm). Encima va el OLED, justo debajo de la tapa.
@@ -31,6 +32,11 @@ Tres piezas impresas y tres capas, de la cara al fondo:
 
 **Las dos aberturas de la pared derecha:** la **de abajo** es el USB del **cargador** (cable de carga); la **de arriba** es el USB del
 **NodeMCU** (solo para programarlo y ver el registro serie). La batería no se carga por el USB del NodeMCU.
+
+Cada abertura mide **12,6 × 6,8 mm** (el USB llega a ras de la cara interior de la pared, así que el **sobremoldeado** del enchufe tiene que
+atravesarla) y entre las dos queda un tabique de 1,2 mm. Cabe un **USB-C** hasta el máximo del estándar (12,35 × 6,5 mm) y un **micro-USB**
+de cable normal o fino (sobremoldeado ≤ 6,8 mm de alto). El máximo del estándar micro-USB (10,6 × 8,5 mm) **no cabe**: con dos USB apilados
+dentro de 20,8 mm no hay sitio para dos aberturas de 8,5 mm. Si tu cable es de los gordos, usa otro o lima 1 mm la abertura.
 
 ### Orden de montaje
 
@@ -69,13 +75,39 @@ AMS1117 de la placa en cuanto baja de ~4 V, y por 3V3 supera el máximo del ESP8
 | `FundaCompacta_Montada.stl` | Solo para **ver** la funda cerrada (cuerpos en contacto: no es para imprimir) |
 | `FundaCompactaPreview.png` | Despiece, tapa de frente, plantas de las tres capas y corte con los módulos |
 | `generar_funda.py` | El generador (solo `numpy` y `Pillow`); **toda la funda sale de la tabla de medidas de su cabecera** |
+| `verificar_funda.py` | Verificación **independiente** de los STL ya exportados (ver «Qué se ha comprobado»); necesita `trimesh`, `shapely`, `manifold3d`, `rtree` y, opcional, PrusaSlicer |
 | `original/` | La funda anterior (100 × 40 × 29), por si prefieres la holgada |
 | `diagramaFisicoReal.json` | Esquema de conexiones (Wokwi) |
 
-Impresión: PLA o PETG, capa de 0,2 mm, 3 perímetros, **sin soportes** (la tapa va boca abajo y la bandeja plana; los voladizos son de
-~2 mm y el puente más largo es la abertura USB de 9,6 mm). Las mallas son cerradas (cada arista pertenece a exactamente 2 triángulos, sin
-caras degeneradas) y el generador **comprueba que ningún módulo choque con la funda ni con otro módulo** y que las tres piezas encajen
-sin pisarse (si choca, lo dice y termina con error).
+Impresión: PLA o PETG, capa de 0,2 mm, 3 perímetros, **sin soportes**. Las tres piezas caben en una **placa de 123 × 96 mm** (dos columnas
+× dos filas: la base y la bandeja arriba, la tapa debajo), es decir, en cualquier cama de 180 mm. La tapa va boca abajo y la bandeja plana, y
+el avellanado de los tornillos es un cono de 2,0 a 1,3 mm de radio que cada capa solo vuela 0,1 mm, así que no hay voladizos que soportar. Las mallas son cerradas
+(cada arista pertenece a exactamente 2 triángulos, sin caras degeneradas) y el generador **comprueba que ningún módulo choque con la funda
+ni con otro módulo** y que las tres piezas encajen sin pisarse (si choca, lo dice y termina con error).
+
+## Qué se ha comprobado del plano (y qué no)
+
+`python3 planos/verificar_funda.py` repasa los STL ya exportados con herramientas distintas de las del generador (`trimesh`/`manifold3d` para
+las booleanas, `shapely` para cortar capa a capa y **PrusaSlicer** para laminar de verdad). Resultado actual: **0 fallos, 2 avisos**.
+
+| Prueba | Qué comprueba |
+|---|---|
+| Mallas | cada STL es cerrado, está bien orientado y tiene un solo cuerpo; también la placa y la funda montada |
+| Encaje | con booleanas sobre la funda montada, ningún módulo (tabla `MODULOS`) entra en el plástico ni en otro módulo |
+| Piezas | base, bandeja y tapa no se pisan, la bandeja apoya en las columnas y la tapa en las paredes; altura total 20,8 mm |
+| Tornillos | medido sobre las mallas: agujero piloto de 1,8 mm, paso de 2,6 mm en la tapa y fondo a 7 mm; un M2 × 8 (cabeza de 3,8 o 4,0 mm) agarra 6,6 mm en el poste y su punta queda a 0,4 mm del fondo |
+| USB | las dos aberturas admiten el sobremoldeado de un USB-C (máximo del estándar) y de un micro-USB de ≤ 6,8 mm; queda pared entre ellas |
+| Placa | cabe en camas de 180 y 220 mm, las piezas distan ≥ 3 mm y todas apoyan en la cama |
+| Capas | sin islas flotantes ni paredes más finas de 0,8 mm |
+| PrusaSlicer 2.7 | lamina sin errores y **sin una sola línea de soporte con el umbral a 45°**; estima unos **22 g de PLA y 2 h 53 min** (0,2 mm, 3 perímetros, 15 % de relleno) |
+| Esquema | `diagramaFisicoReal.json` coincide con los pines de `include/Config.h` (botones, OLED, potenciómetro, SPI y 3V3 del LoRa) |
+
+Los **2 avisos** son uno solo, repetido por abertura: el micro-USB de 8,5 mm de alto (máximo del estándar) no cabe (ver arriba).
+
+**Lo que NO se puede comprobar sin el objeto real:** que tus módulos midan lo que dice la tabla (todas las medidas son nominales), cómo
+queda de holgado el plástico en *tu* impresora, el agarre real de los tornillos autorroscantes y que los cables quepan sin pillarse al cerrar.
+Las medidas de los enchufes USB son las del estándar, citadas de memoria. Imprime primero **solo la bandeja** (la pieza más pequeña) y prueba el
+NodeMCU encima antes de imprimir el resto.
 
 ## Medidas que tienes que confirmar con un calibre
 

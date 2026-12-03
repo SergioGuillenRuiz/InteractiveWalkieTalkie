@@ -47,8 +47,9 @@ que se mandan mensajes cifrados por radio, sin móvil ni internet. Versión del 
 **Funda:** [`planos/`](planos/) contiene una funda **compacta de 59,6 × 45,2 × 20,8 mm** (un 52 % menos de volumen que la
 original de 100 × 40 × 29 mm, archivada en `planos/original/`) con **toda la electrónica dentro** (batería, cargador, LoRa con
 su antena, NodeMCU, pantalla, pulsadores, potenciómetro e interruptor); fuera solo quedan los dos cables USB (carga y programación).
-Son tres piezas (base, bandeja y tapa) con cuatro tornillos M2. Los STL se generan con `python3 planos/generar_funda.py`, que
-comprueba que ningún módulo choque; las medidas, los supuestos que hay que confirmar con un calibre y **una advertencia sobre la
+Son tres piezas (base, bandeja y tapa) con cuatro tornillos M2, sin soportes, en una placa de 123 × 96 mm. Los STL se generan con
+`python3 planos/generar_funda.py`, que comprueba que ningún módulo choque, y `planos/verificar_funda.py` los revisa de forma independiente
+(booleanas, corte por capas, PrusaSlicer y el esquema de conexiones); las medidas, los supuestos que hay que confirmar con un calibre y **una advertencia sobre la
 química de la batería** (LiFePO4 frente a LiPo con un TP4056) están en [`planos/README.md`](planos/README.md).
 
 * Nota: El proyecto utiliza placas genéricas para el microcontrolador y la pantalla,

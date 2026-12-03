@@ -52,7 +52,7 @@
             "top": 120,
             "left": 150,
             "attrs": {
-                "text": "MÓDULO LORA SX127x\n------------------\nNSS  -> Pin 15 (D8)\nRST  -> Pin 16 (D0)\nDIO0 -> Pin 5  (D1)"
+                "text": "MÓDULO LORA SX127x (3,3 V, NUNCA 5 V)\n------------------\nNSS  -> Pin 15 (D8)\nRST  -> Pin 16 (D0)\nDIO0 -> Pin 5  (D1)\nSCK  -> Pin 14 (D5)\nMISO -> Pin 12 (D6)\nMOSI -> Pin 13 (D7)\n3V3  -> 3V3\nGND  -> GND"
             }
         }
     ],
