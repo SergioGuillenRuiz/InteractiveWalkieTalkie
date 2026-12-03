@@ -15,6 +15,7 @@
 #include "sim_state.h"
 
 namespace {
+int g_versionReg = 0x12;   // registro de version (0x42) que devuelve el chip simulado
 
 // ---------------- Registros (los que toca la libreria o importan al modelo) ----------------
 enum {
@@ -321,7 +322,7 @@ uint8_t readReg(uint8_t a) {
                         return 0x01;
             return 0x10;
         }
-        case R_VERSION: return 0x12;
+        case R_VERSION: return (uint8_t)g_versionReg;              // 0x12 = SX1276; "lora version 0" simula un modulo que no contesta
         case R_RSSI: return (uint8_t)(-110 + 157);
         case 0x2C: {   // RegRssiWideband: ruido del receptor (fuente de aleatorios del emparejamiento); distinto en cada equipo y semilla
             static std::mt19937 noise([] {
@@ -385,6 +386,8 @@ double airtimeMs(int payloadBytes, int sf, long bw, int cr, int preamble, bool c
     double nPay = 8.0 + std::max(std::ceil(num / den) * (cr + 4), 0.0);
     return tPre + nPay * tSym;
 }
+
+void setVersionReg(int v) { g_versionReg = v; }
 
 void nssWrite(bool level) {
     c.nssLow = !level;

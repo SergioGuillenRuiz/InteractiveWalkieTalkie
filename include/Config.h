@@ -153,6 +153,11 @@
 // ver Battery.cpp (batteryReadRaw) para cablear la fuente real.
 #define PIN_VBAT             0xA0    // canal lógico (no es A0=17); lo mockea el sim
 
+// 1 si has cableado una fuente real de medida de batería y has rellenado batteryReadRaw() en Battery.cpp. Con 0 (por defecto en
+// la placa) el firmware NO inventa un 100 %: no dibuja el medidor propio, no avisa de batería baja y a la pareja le envía
+// "nivel desconocido" (0xFF). El simulador siempre tiene batería (canal mockeado).
+#define BATTERY_SENSE_HW     0
+
 // Umbrales de aviso de batería baja, con histéresis para no parpadear.
 #define BATT_LOW_PCT         15      // por debajo -> "Batería baja"
 #define BATT_OK_PCT          20      // por encima -> se borra el aviso

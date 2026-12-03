@@ -1,0 +1,30 @@
+# ============================================================
+#  El chip LoRa no contesta al arrancar (cableado, alimentacion): el equipo no se queda mudo sin explicar nada, muestra que
+#  revisar y deja repetir la prueba (B) o seguir sin radio (A). "lora version 0" simula un registro de version a cero.
+#  El aviso bloquea el arranque, asi que todo se programa con "in <ms> ..." dentro del "reboot".
+# ============================================================
+wait 300
+lora version 0
+in 500 expect text LoRa no responde
+in 500 expect text 0x00
+in 500 expect text NSS D8
+in 500 expect text Repetir
+in 500 shot lora_absent
+in 800 finish down              # B = repetir: sigue sin contestar y vuelve a avisar
+in 900 finish up
+in 1500 expect text LoRa no responde
+in 1800 morse down              # A = seguir sin radio
+in 1900 morse up
+reboot
+run 800
+expect text Env
+expect notext no responde
+print Sin respuesta del LoRa: aviso con el registro leido y el cableado, reintento y arranque sin radio
+
+# Con el modulo de nuevo bien (version 0x12), el arranque es normal y sin aviso
+lora version 12
+reboot
+run 500
+expect notext no responde
+expect text Env
+print Con el chip respondiendo, el arranque es normal

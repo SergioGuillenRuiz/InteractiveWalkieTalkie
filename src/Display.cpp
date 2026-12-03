@@ -424,14 +424,16 @@ void drawHeartOutline(int x, int y, int color) {
 void drawStatusBar(bool peerOnline, uint8_t battPct, bool battLow, uint8_t peerBatt, bool peerBattLow) {
   // --- Bateria + "!" en la esquina superior IZQUIERDA ---
   display.fillRect(0, 0, 26, 8, SH110X_BLACK);
-  const int bx = 1, by = 0;
-  display.drawRect(bx, by, 12, 7, SH110X_WHITE);
-  display.fillRect(bx + 12, by + 2, 2, 3, SH110X_WHITE);   // polo +
-  int fill = ((int)battPct * 10) / 100;                    // 0..10 px interiores
-  if (fill > 0) display.fillRect(bx + 1, by + 1, fill, 5, SH110X_WHITE);
-  if (battLow) {                                           // aviso a la derecha del medidor
-    display.setTextSize(1); display.setTextColor(SH110X_WHITE);
-    display.setCursor(17, 0); display.print("!");
+  if (battPct <= 100) {                                    // 0xFF = sin medida de batería: no se dibuja nada (nada de 100 % falso)
+    const int bx = 1, by = 0;
+    display.drawRect(bx, by, 12, 7, SH110X_WHITE);
+    display.fillRect(bx + 12, by + 2, 2, 3, SH110X_WHITE);   // polo +
+    int fill = ((int)battPct * 10) / 100;                    // 0..10 px interiores
+    if (fill > 0) display.fillRect(bx + 1, by + 1, fill, 5, SH110X_WHITE);
+    if (battLow) {                                           // aviso a la derecha del medidor
+      display.setTextSize(1); display.setTextColor(SH110X_WHITE);
+      display.setCursor(17, 0); display.print("!");
+    }
   }
 
   // --- Bateria del COMPANERO, a la izquierda del corazon: solo si esta en alcance y

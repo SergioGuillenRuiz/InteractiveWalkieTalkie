@@ -22,6 +22,7 @@
 #include "Settings.h"
 #include "Pairing.h"
 #include "Anim.h"
+#include "Diagnostics.h"
 
 #if defined(ESP8266)
 extern "C" {
@@ -112,6 +113,7 @@ void Game_dropPackets() {
 // cualquier espera bloqueante (menús, juegos...) para poder recibir en todo
 // momento, esté donde esté el usuario.
 void backgroundTick(bool refreshDisplay) {
+    Diag_tick();
     Lora_update();
 
     if (Lora_hasMessage()) {
@@ -298,10 +300,10 @@ static bool waitAfterResult() {
     return repeat;
 }
 
-// Dibuja un texto largo con salto de línea por palabras (fuente 6 px -> ~21
-// caracteres por línea en los 128 px de ancho).
+// Dibuja un texto largo con salto de línea por palabras (fuente 6 px -> 20
+// caracteres por línea con 4 px de margen a cada lado).
 static void drawWrappedMessage(const String &msg, int startY) {
-    const int MAX_CHARS = 21;
+    const int MAX_CHARS = 20;
     const int LINE_H = 10;
     int y = startY;
     String remaining = msg;
@@ -317,7 +319,7 @@ static void drawWrappedMessage(const String &msg, int startY) {
         remaining = remaining.substring(cut);
         if (remaining.length() > 0 && remaining.charAt(0) == ' ')
             remaining = remaining.substring(1);
-        display.setCursor(0, y);
+        display.setCursor(4, y);
         display.println(line);
         y += LINE_H;
     }
@@ -1121,11 +1123,10 @@ bool handleGamesMenu() {
 
                 default: { // Sin implementar
                     Display_clear();
-                    display.setCursor(0, 20);
-                    display.setTextSize(1);
-                    display.setTextColor(SH110X_WHITE);
-                    display.println("Proximamente:");
-                    display.println(nombresJuegos[seleccion]);
+                    drawTitleBar("Juegos");
+                    Ui_center("Proximamente:", 46);
+                    Ui_center(nombresJuegos[seleccion], 60);
+                    Ui_hintBar("A", "Volver", "B", "Salir");
                     display.display();
 
                     // MORSE -> volver al submenú; FINISH -> salir a IDLE

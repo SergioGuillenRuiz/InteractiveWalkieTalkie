@@ -35,6 +35,7 @@ namespace sx {
 double airtimeMs(int payloadBytes, int sf, long bw, int cr, int preamble, bool crc, bool implicitHeader);
 
 // ---- Plataforma: el motor del simulador reenvia aqui pines y SPI ----
+void setVersionReg(int v);      // registro de version que devuelve el chip (0x12 = SX1276; 0 = el modulo no contesta)
 void nssWrite(bool level);      // pin NSS (chip select, activo en bajo)
 void rstWrite(bool level);      // pin RST (el flanco de subida reinicia el chip)
 uint8_t spiTransfer(uint8_t b); // un byte por SPI (solo cuenta con NSS bajo)

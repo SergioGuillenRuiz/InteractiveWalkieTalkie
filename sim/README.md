@@ -168,6 +168,8 @@ aserciones; el ejecutable devuelve código de salida ≠ 0 si alguna falla.
 | `hippo_rx.sim`     | HippoRadar (SF10) y el chat: pings por la cola de juego, el chat (SF7) solo se oye y se confirma en las ventanas de chat (1,2 s cada 4 s), balizas y reintentos esperan a una ventana, y al salir se anuncia y el chat vuelve |
 | `doodle_store.sim` | Dibujos persistentes: el lienzo vive en su registro del Historial (sobrevive a reinicios, sigue a su registro al desplazarse o borrarse, sin duplicados, outbox persistente con el mismo lienzo) |
 | `clock_set.sim`    | Pantalla "Poner la hora": abrir (B mantenida → Ajustes → Poner la hora), tres pasos con el pote, cancelar, guardar, persistencia, radio activa durante el ajuste |
+| `diagnostics.sim`  | Ajustes → Diagnóstico: chip LoRa, radio, pote con su rango, botones en vivo, hora, pareja, ID, batería; B corta no sale y B larga sí |
+| `lora_absent.sim`  | El chip LoRa no contesta al arrancar (`lora version 0`): aviso con el registro leído y el cableado, repetir (B), seguir sin radio (A) y arranque normal al volver a contestar |
 | `clock_gen.sim`    | Autoridad de la hora entre equipos (generación de ajuste: más reciente gana aunque sea hacia atrás, igual converge, vuelta del contador, baliza antigua) y edades del historial conservadas |
 | `radio_model.sim`  | Autotest del modelo de radio: la librería LoRa real contra el chip simulado (tiempos en el aire del roadmap, bloqueo al transmitir, reglas de recepción) |
 | `radio_rx.sim`     | La radio escucha SIEMPRE (menú, juegos, esperas bloqueantes, tras emitir), vigilancia que re-arma un chip caído, sueño de la radio solo en suspensión prolongada y consumo |
@@ -269,6 +271,8 @@ unpair                 el equipo queda SIN pareja (borra la clave de pruebas del
 pairpeer new <nombre>  otro equipo virtual con claves X25519 propias (determinista por nombre)
 pairpeer hello|reveal|confirm [bad|zero|reflect]   sus tramas de emparejamiento: compromiso, clave pública, confirmación
                        (bad = falsa / no coincide con el compromiso; zero = clave de orden bajo; reflect = la del propio firmware devuelta)
+lora version <n>       registro de versión del chip (0x42; hex): 12 = SX1276 normal, 0 = el módulo no contesta; se nota tras `reboot`
+                       (ejercita el aviso «LoRa no responde» de `scripts/lora_absent.sim`)
 lora keep              guarda la última trama inyectada;  lora replay|tamper <n|keep>: la repite tal cual / con un bit alterado
 lora tamperrx <texto>  paquete válido con un bit alterado (sin el original: aísla la comprobación de la etiqueta)
 lora wrongkey <texto>  paquete de OTRA pareja (clave ajena);  lora oldseq <texto>: de la pareja pero con secuencia ya vista

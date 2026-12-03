@@ -27,6 +27,10 @@ extern String lastReceived;
 
 void Lora_begin();
 
+// Diagnostico: version del chip (registro 0x42; un SX1276 da 0x12; 0x00 / 0xFF = no contesta por SPI) y RSSI instantaneo (dBm).
+uint8_t Lora_chipVersion();
+int     Lora_rssi();
+
 // Vigilancia: comprueba cada 500 ms que el chip sigue escuchando y lo re-arma si cayó.
 // Llamar a menudo (la hace backgroundTick()).
 void Lora_update();

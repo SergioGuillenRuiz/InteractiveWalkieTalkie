@@ -11,6 +11,7 @@
 #include "Pairing.h"
 #include "Anim.h"
 #include "Chat.h"
+#include "Diagnostics.h"
 
 #if defined(ESP8266)
 #include <ESP8266WiFi.h>
@@ -64,6 +65,7 @@ void setup() {
   Serial.print("[ID] Equipo #"); Serial.println(Device_id());
 
   Lora_begin();
+  Diag_loraBootCheck();   // si el chip LoRa no contesta: explica que revisar (en el simulador siempre contesta)
 
 #if defined(ESP8266)
   // Saludo de arranque: el hipopotamo se acerca, dice "Muacky :)" y se aleja hasta su sitio del menu (cualquier boton lo

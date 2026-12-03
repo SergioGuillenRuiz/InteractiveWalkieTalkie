@@ -5,6 +5,7 @@
 #include "Display.h"
 #include "Inputs.h"
 #include "States.h"
+#include "Diagnostics.h"
 
 static const unsigned long INACTIVITY_CANCEL_MS = 60000;   // sin tocar nada -> sale
 
@@ -18,13 +19,13 @@ static void centerPrint(const String &s, int y, uint8_t size = 1) {
 }
 
 static void drawSettings(int sel, bool first) {
-  static const String rows[2] = { "Poner la hora", "Emparejar" };
-  Ui_list("Ajustes", Pairing_isPaired() ? "con pareja" : "sin pareja", rows, nullptr, 2, sel, 0, 0, first, 24, 16, "Abrir", "Salir");
+  static const String rows[3] = { "Poner la hora", "Diagnostico", "Emparejar" };
+  Ui_list("Ajustes", Pairing_isPaired() ? "con pareja" : "sin pareja", rows, nullptr, 3, sel, 0, 0, first, 24, 16, "Abrir", "Salir");
 }
 
 void startSettings() {
   while (isFinishPressed() || isMorsePressed()) { backgroundTick(); delay(10); }   // soltar la B de "abrir"
-  int sel = getPotValue(1), shown = -1;
+  int sel = getPotValue(2), shown = -1;
   bool pa = false, pb = false;
   unsigned long lastInput = millis();
   int chosen = -1;
@@ -32,7 +33,7 @@ void startSettings() {
   while (true) {
     backgroundTick(false);
     unsigned long now = millis();
-    int m = getPotValue(1);
+    int m = getPotValue(2);
     if (m != sel) { sel = m; lastInput = now; }
     bool a = isMorsePressed(), b = isFinishPressed();
     if (a && !pa) { chosen = sel; break; }
@@ -44,7 +45,8 @@ void startSettings() {
   }
 
   if (chosen == 0) { startClockSetup(); return; }      // cada pantalla vuelve sola al menu principal
-  if (chosen == 1) { startPairing(); return; }
+  if (chosen == 1) { startDiagnostics(); return; }
+  if (chosen == 2) { startPairing(); return; }
 
   while (isFinishPressed() || isMorsePressed()) { backgroundTick(); delay(10); }
   mainState = STATE_IDLE;

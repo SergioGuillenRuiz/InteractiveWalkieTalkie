@@ -172,6 +172,19 @@ static void waitChannelClear() {
 //  Inicialización del módulo LoRa
 // ============================================================
 
+// Lectura directa del registro de version por SPI (la libreria LoRa guarda readRegister() como privado).
+uint8_t Lora_chipVersion() {
+  SPI.beginTransaction(SPISettings(8E6, MSBFIRST, SPI_MODE0));
+  digitalWrite(PIN_LORA_NSS, LOW);
+  SPI.transfer(0x42 & 0x7F);
+  uint8_t v = SPI.transfer(0x00);
+  digitalWrite(PIN_LORA_NSS, HIGH);
+  SPI.endTransaction();
+  return v;
+}
+
+int Lora_rssi() { return LoRa.rssi(); }
+
 void Lora_begin() {
   Serial.println("[LoRa] Inicializando...");
   SPI.begin();

@@ -9,13 +9,15 @@ que se mandan mensajes cifrados por radio, sin móvil ni internet. Versión del 
 * **Juegos:** Tetris cooperativo, Poker, Tres en raya… y un radar para localizar al otro equipo.
 * **Seguridad:** cada pareja de equipos tiene su propia clave (emparejamiento), con mensajes cifrados y autenticados.
 
-> **Estado.** Todo lo descrito aquí está verificado en el **simulador** (`sim/`, 49 suites de tests con la radio y el
-> chip modelados). El firmware **compila para el ESP8266** (placa `nodemcuv2`; ~440 KB de flash y ~47 KB de RAM estática),
-> pero **aún no se ha probado en la placa real**: ver [`path.md`](path.md) (hoja de ruta, riesgos y decisiones pendientes).
+> **Estado.** Todo lo descrito aquí está verificado en el **simulador** (`sim/`, 51 suites de tests con la radio y el
+> chip modelados). El firmware **compila para el ESP8266** (placa `nodemcuv2`; ~442 KB de flash y ~38 KB de RAM estática),
+> pero **aún no se ha probado en la placa real**. Para el primer arranque sigue la lista de
+> [`docs/PRIMER_ARRANQUE.md`](docs/PRIMER_ARRANQUE.md) (incluye una pantalla de **Diagnóstico** y un aviso si el chip LoRa no contesta);
+> la hoja de ruta, los riesgos y las decisiones pendientes están en [`path.md`](path.md).
 
 ## Índice
 
-1. [Componentes](#componentes) · [Conexiones](#conexiones) · [Compilar y cargar el firmware](#compilar-y-cargar-el-firmware)
+1. [Componentes](#componentes) · [Conexiones](#conexiones) · [Compilar y cargar el firmware](#compilar-y-cargar-el-firmware) · [Primer arranque](docs/PRIMER_ARRANQUE.md)
 2. [Manual de usuario](#manual-de-usuario): [Controles](#controles), [Pantalla principal](#pantalla-principal),
    [Emparejar](#emparejar-los-dos-equipos), [Enviar](#enviar-un-mensaje), [Historial](#historial),
    [Avisos y suspensión](#avisos-y-suspensión), [Poner la hora](#poner-la-hora), [Juegos](#juegos),
@@ -42,10 +44,12 @@ que se mandan mensajes cifrados por radio, sin móvil ni internet. Versión del 
 
 ![Vista previa de la funda compacta](planos/FundaCompactaPreview.png)
 
-**Funda:** [`planos/`](planos/) contiene una funda **compacta de 58,6 × 42,0 × 19,2 mm** (un 59 % menos de volumen que la
-original de 100 × 40 × 29 mm, archivada en `planos/original/`) con los módulos apilados, USB y antena en las paredes y
-cuatro tornillos M2. Los STL se generan con `python3 planos/generar_funda.py`; las medidas, los supuestos que hay que
-confirmar con un calibre y lo que falta (cargador de la batería) están en [`planos/README.md`](planos/README.md).
+**Funda:** [`planos/`](planos/) contiene una funda **compacta de 59,6 × 45,2 × 20,8 mm** (un 52 % menos de volumen que la
+original de 100 × 40 × 29 mm, archivada en `planos/original/`) con **toda la electrónica dentro** (batería, cargador, LoRa con
+su antena, NodeMCU, pantalla, pulsadores, potenciómetro e interruptor); fuera solo quedan los dos cables USB (carga y programación).
+Son tres piezas (base, bandeja y tapa) con cuatro tornillos M2. Los STL se generan con `python3 planos/generar_funda.py`, que
+comprueba que ningún módulo choque; las medidas, los supuestos que hay que confirmar con un calibre y **una advertencia sobre la
+química de la batería** (LiFePO4 frente a LiPo con un TP4056) están en [`planos/README.md`](planos/README.md).
 
 * Nota: El proyecto utiliza placas genéricas para el microcontrolador y la pantalla,
   usar otra placa diferente no debería suponer un problema, en caso de error,
@@ -109,12 +113,12 @@ Tres iconos en fila (gira el potenciómetro para mover el cursor y pulsa **A** p
 
 * Al **encender**, el hipopótamo hace una pequeña entrada (≈ 2 s; cualquier botón la salta).
 * **Env** — enviar un mensaje. **Hist** — historial de mensajes. **Jueg** — juegos.
-* **Barra superior:** a la izquierda, tu batería; en el centro, la **hora** (`--:--` si nadie la ha puesto);
+* **Barra superior:** a la izquierda, tu batería (**solo si el equipo la puede medir**: hoy no, ver *Solución de problemas*); en el centro, la **hora** (`--:--` si nadie la ha puesto);
   a la derecha, el **corazón** (vacío = nadie en alcance; lleno = al menos un compañero cerca) y, junto a él, la
   **batería del compañero** (la más baja de los que están en alcance; un `!` indica que alguno tiene la batería baja).
 * **Insignia en "Hist"**: número de mensajes **sin leer** (`9+` si hay más de 9).
 * Cuando llega un mensaje, el hipopótamo **persigue al corazón**.
-* **Mantén B 1,5 s** en esta pantalla para abrir **Ajustes**: *Poner la hora* y *Emparejar* (ver más abajo).
+* **Mantén B 1,5 s** en esta pantalla para abrir **Ajustes**: *Poner la hora*, *Diagnóstico* (para probar el hardware, ver [`docs/PRIMER_ARRANQUE.md`](docs/PRIMER_ARRANQUE.md)) y *Emparejar* (ver más abajo).
 
 ### Emparejar los dos equipos
 
@@ -240,7 +244,8 @@ ventanas de chat: ver arriba.)
 | No se oyen los equipos | **Emparejados entre sí**, mismo firmware en los dos, **antena conectada**, a menos distancia; que ninguno esté en el **radar** de HippoRadar (solo oye el chat 1,2 s cada 4 s). El registro serie muestra `[LoRa] ...` y `[Presencia]`. |
 | Dos equipos que no se ven aunque están cerca | Pueden tener el **mismo número** (el identificador es de 1 byte derivado del chip: raro, ~0,4 %); en ese caso un equipo ignora los mensajes del otro. Compara "Equipo #N" en el registro serie al arrancar. |
 | `--:--` en lugar de la hora | Nadie ha puesto la hora aún: mantén **B** 1,5 s en la pantalla principal. |
-| El nivel de batería siempre marca 100 % | Es lo esperado hoy: el único ADC del ESP8266 lo usa el potenciómetro y medir la batería requiere hardware dedicado (ver `path.md`). |
+| No aparece el medidor de batería | Es lo esperado hoy: el único ADC del ESP8266 lo usa el potenciómetro y medir la batería requiere hardware dedicado, así que el equipo **no muestra un nivel inventado** (ver `docs/PRIMER_ARRANQUE.md` y `path.md`). |
+| Al arrancar sale «LoRa no responde» | El chip LoRa no contesta por SPI: la pantalla muestra el registro leído (debe ser `0x12`) y los pines a revisar. **B** repite la prueba, **A** sigue sin radio. |
 | El equipo no arranca con la placa conectada | No mantengas pulsado **B** (GPIO0) al encender. |
 
 ---
@@ -255,7 +260,7 @@ half-duplex y colisiones; cifrado AES real), y permite tanto un **modo interacti
 
 ```bash
 cd sim/linux
-./run_tests.sh           # compila y ejecuta toda la batería de tests (49 suites)
+./run_tests.sh           # compila y ejecuta toda la batería de tests (51 suites)
 ./seed_tests.sh 1 50     # la misma batería con 50 secuencias aleatorias (descubre tests que dependen de la suerte)
 ./net_test.sh            # pruebas con varios equipos a la vez sobre el "aire" compartido (11 escenas, incluidas partidas
                          # de 3 en raya, Tetris y HippoRadar entre dos firmwares reales y el emparejamiento)

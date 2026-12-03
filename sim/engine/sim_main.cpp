@@ -809,7 +809,11 @@ static void execLine(const std::string &raw) {
     }
     else if (cmd == "lora") {
         std::string sub; is >> sub;
-        if (sub == "rx") {
+        if (sub == "version") {           // lora version <n>: registro de version del chip (0 = no contesta; 0x12 = normal); tras "reboot" se nota
+            int v = 0x12; is >> std::hex >> v;
+            sx::setVersionReg(v);
+            printf("  version del chip LoRa = 0x%02X\n", v & 0xFF);
+        } else if (sub == "rx") {
             std::string txt = restAfter(line, 2);
             String enc = peerEncrypt(String(txt.c_str()));
             if (!encryptedOk(enc)) return;

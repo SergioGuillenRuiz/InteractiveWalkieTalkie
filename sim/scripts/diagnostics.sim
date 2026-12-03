@@ -1,0 +1,46 @@
+# ============================================================
+#  Ajustes -> Diagnostico (para el primer arranque en la placa): una pantalla con el chip LoRa, la radio, la memoria,
+#  el tiempo de bucle, el pote (valor y rango alcanzado), los botones en vivo, la hora, la pareja, el ID, el tiempo
+#  encendido y la bateria. Salir: B larga (1 s).
+#  La pantalla es bloqueante: todo se programa con "in <ms> ..." dentro de un unico run.
+# ============================================================
+wait 300
+pot 512                         # a media altura la opcion de Ajustes es "Diagnostico"
+wait 300
+in 0 finish down                # mantener B abre Ajustes
+in 1700 finish up
+in 1800 expect text Ajustes
+in 1800 expect text Diagnostico
+in 2000 morse down              # A: entrar
+in 2150 morse up
+in 2600 pot 700
+in 3000 expect text LoRa SX1276 v12 OK
+in 3000 expect text RSSI          # (el modo puede ser RX o BUSY si justo sale una baliza: solo se comprueba la linea)
+in 3000 expect text Bucle
+in 3000 expect text Pote 700
+in 3000 expect text Botones
+in 3000 expect text Hora
+in 3000 expect text Pareja
+in 3000 expect text ID 137
+in 3000 expect text Bateria
+in 3000 shot diag_1
+# el pote se anota con el rango alcanzado
+in 3100 pot 100
+in 3500 pot 900
+in 4200 expect text Pote 900 100..900
+# los botones se ven en vivo: la ficha de A (x 60..72, y 65..75) se rellena mientras se pulsa
+in 4300 expect pixel 62 67 off
+in 4400 morse down
+in 4800 expect pixel 62 67 on
+in 4900 morse up
+in 5300 expect pixel 62 67 off
+# B corta no sale; B larga (1 s) vuelve al menu principal
+in 5400 finish down
+in 5600 finish up
+in 6000 expect text Diagnostico
+in 6200 finish down
+in 7400 finish up
+run 8500
+expect text Env
+expect notext Diagnostico
+print Diagnostico: todos los datos, pote con rango, botones en vivo; B corta no sale y B larga si
