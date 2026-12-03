@@ -191,15 +191,15 @@ static void drawLocked(unsigned long now) {
 // ============================================================
 static bool startScreen() {
   display.clearDisplay();
-  centerPrint("HIPPO RADAR", 2, 1);
-  display.drawCircle(64, 34, 16, SH110X_WHITE);
-  display.drawCircle(64, 34, 8, SH110X_WHITE);
-  display.fillCircle(64, 34, 2, SH110X_WHITE);
-  display.fillCircle(75, 25, 3, SH110X_WHITE);
-  centerPrint("Localiza al otro", 60);
-  centerPrint("equipo. Tu solo", 72);
+  drawTitleBar("HIPPO RADAR");
+  display.drawCircle(64, 36, 16, SH110X_WHITE);
+  display.drawCircle(64, 36, 8, SH110X_WHITE);
+  display.fillCircle(64, 36, 2, SH110X_WHITE);
+  display.fillCircle(75, 27, 3, SH110X_WHITE);
+  centerPrint("Localiza al otro", 62);
+  centerPrint("equipo. Tu solo", 73);
   centerPrint("sigue la pantalla", 84);
-  centerPrint("A: empezar   B: salir", 116);
+  Ui_hintBar("A", "Empezar", "B", "Salir");
   Display_flush();
 
   static bool pa = false, pb = false;

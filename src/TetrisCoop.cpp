@@ -411,10 +411,11 @@ static bool lobby(bool host) {
   while (true) {
     unsigned long now = millis();
     display.clearDisplay();
-    centerPrint("TETRIS COOP", 20, 1);
-    centerPrint(host ? "Esperando" : "Buscando", 54, 1);
-    centerPrint(host ? "companero..." : "partida...", 66, 1);
-    centerPrint("B: cancelar", 100, 1);
+    drawTitleBar("TETRIS COOP");
+    Ui_radar(64, 44, 22);
+    centerPrint(host ? "Esperando" : "Buscando", 74, 1);
+    centerPrint(host ? "companero..." : "partida...", 86, 1);
+    Ui_hintBar("B", "Cancelar");
     Display_flush();
     String m = tcRecv();
     if (host)  { if (m == "TJ") { for (int k = 0; k < 3; k++) tcSend("TS_GO"); return true; } if (now - t > 600 && !Lora_busy()) { tcSend("TH"); t = now; } }
@@ -461,7 +462,7 @@ static void clientGame() {
     if (now - lastInput > TETRIS_INPUT_MS && !Lora_busy()) { tcSend(encodeInput(tx, rotC, dropC)); lastInput = now; }
 
     if (started) { drawGame(); if (over) { if (!gameOverScreen()) { mainState = STATE_IDLE; Display_clear(); return; } resetBoard(); over = false; started = false; } }
-    else { display.clearDisplay(); centerPrint("Conectando...", 56, 1); Display_flush(); }
+    else { display.clearDisplay(); drawTitleBar("TETRIS COOP"); Ui_radar(64, 50, 22); centerPrint("Conectando...", 84, 1); Display_flush(); }
     delay(25);
   }
 }
@@ -473,12 +474,12 @@ static int modeSelect() {     // 0=solo, 1=crear(host), 2=unirse(cliente), -1=sa
   while (true) {
     int sel = getPotValue(2);
     display.clearDisplay();
-    centerPrint("TETRIS COOP", 8, 1);
-    centerPrint(((sel == 0) ? "> " : "  ") + String("Jugar con CPU"), 44, 1);
-    centerPrint(((sel == 1) ? "> " : "  ") + String("2 Jug: Crear"), 58, 1);
-    centerPrint(((sel == 2) ? "> " : "  ") + String("2 Jug: Unirse"), 72, 1);
-    centerPrint("Pote: elegir", 96, 1);
-    centerPrint("A: ok  B: salir", 112, 1);
+    drawTitleBar("TETRIS COOP");
+    drawListRow(24, "Jugar con CPU", sel == 0);
+    drawListRow(41, "2 Jug: Crear", sel == 1);
+    drawListRow(58, "2 Jug: Unirse", sel == 2);
+    centerPrint("Pote: elegir", 90, 1);
+    Ui_hintBar("A", "Ok", "B", "Salir");
     Display_flush();
     char k = pollButton();
     if (k == 'A') return sel;
@@ -493,7 +494,7 @@ static bool gameOverScreen() {   // true = otra
   centerPrint("GAME OVER", 22, 2);
   centerPrint(String("Puntos: ") + String(score), 56, 1);
   centerPrint(String("Lineas: ") + String(lines), 70, 1);
-  centerPrint("A: Otra  B: Salir", 104, 1);
+  Ui_hintBar("A", "Otra", "B", "Salir");
   Display_flush();
   while (true) {
     char k = pollButton();

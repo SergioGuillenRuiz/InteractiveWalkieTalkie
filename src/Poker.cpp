@@ -482,12 +482,13 @@ void startPoker() {
 
   display.clearDisplay();
   display.setTextColor(SH110X_WHITE);
-  centerAt("POKER", 16, 2);
-  centerAt("Heads-up vs CPU", 42, 1);
-  centerAt("A: Jugar", 64, 1);
-  centerAt("B: Salir", 78, 1);
-  centerAt("En la mesa:", 102, 1);
-  centerAt("B cambia / A confirma", 114, 1);
+  drawTitleBar("POKER", "vs CPU");
+  display.drawBitmap(53, 22, iconoPoker, 22, 22, SH110X_WHITE);
+  centerAt("Heads-up", 52, 1);
+  centerAt(String(START_CHIPS) + " fichas cada uno", 64, 1);
+  centerAt("En la mesa:", 84, 1);
+  centerAt("B cambia / A confirma", 95, 1);
+  Ui_hintBar("A", "Jugar", "B", "Salir");
   Display_flush();
   while (true) {
     char kk = pollButton();

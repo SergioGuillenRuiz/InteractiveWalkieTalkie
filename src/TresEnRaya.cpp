@@ -191,12 +191,10 @@ void startTresEnRaya() {
       if (now - lastHello >= helloGap && !Lora_busy()) { sendHello(); lastHello = now; helloGap = HELLO_EVERY + random(HELLO_JITTER + 1); }
       display.clearDisplay();
       display.setTextSize(1); display.setTextColor(SH110X_WHITE);
-      tttCenter("3 en raya", 2);
-      // dos circulos buscandose (icono simple y simetrico)
-      display.drawCircle(50, 56, 9, SH110X_WHITE);
-      display.drawCircle(78, 56, 9, SH110X_WHITE);
-      tttCenter("Buscando rival...", 80);
-      tttCenter("manten B para salir", 117);
+      drawTitleBar("3 en raya");
+      Ui_radar(64, 50, 24);
+      tttCenter("Buscando rival...", 84);
+      Ui_hintBar("B", "Manten: salir");
       Display_flush();
       delay(20);
       continue;

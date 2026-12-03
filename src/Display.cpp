@@ -253,6 +253,24 @@ void Ui_hintBar(const char *k1, const char *l1, const char *k2, const char *l2) 
   Ui_hint(SCREEN_WIDTH - 6 - w2, y, k2, l2);
 }
 
+void Ui_radar(int cx, int cy, int maxR) {
+  unsigned long t = millis() / 50;
+  display.fillCircle(cx, cy, 2, SH110X_WHITE);
+  for (int k = 0; k < 3; k++) {
+    int r = (int)((t + (unsigned long)k * (maxR / 3)) % (unsigned long)maxR);
+    if (r < 5) continue;
+    if (r > maxR * 2 / 3) {                         // el anillo exterior se deshace en puntos antes de desaparecer
+      for (int a = 0; a < 32; a++) {
+        if (a & 1) continue;
+        float ang = a * 0.19635f;                   // 2*pi / 32
+        display.drawPixel(cx + (int)lroundf(cosf(ang) * r), cy + (int)lroundf(sinf(ang) * r), SH110X_WHITE);
+      }
+    } else {
+      display.drawCircle(cx, cy, r, SH110X_WHITE);
+    }
+  }
+}
+
 // Fila de lista suelta (la usan pantallas con su propio dibujo): la seleccionada, en píldora; el resto, texto plano.
 void drawListRow(int y, const String &text, bool selected, bool marker) {
   display.setTextSize(1);
@@ -538,203 +556,211 @@ void moveCursor() {
   }
 }
 
-void drawMorseSuggestion() {
-  const int colWidth = 60;
-  const int rowHeight = 10;
-  const int startX = 0;
-  const int startY = 48;
-  const int visibleRows = 5;
-  const int cols = 2;
-  const int itemsPerPage = visibleRows * cols;
-
-  // Filtrar morseTable según el prefijo actual (morsePrefix)
-  String filtered[50];
-  int filteredCount = 0;
-
-  for (int i = 0; i < morseTableSize; i++) {
-    int sep = morseTable[i].indexOf(':');
-    if (sep != -1) {
-      String code = morseTable[i].substring(sep + 2);  // después de ": "
-      if (morsePrefix != "" && code.startsWith(morsePrefix)) {
-        filtered[filteredCount++] = morseTable[i];
-      }
-    }
+// --- Morse -----------------------------------------------------------------------------------------------------------
+// Un punto y una raya dibujados (no con caracteres: el '.' de la fuente 6x8 casi no se ve). big = tamaño de la línea del
+// código que se está tecleando; si no, el de la tabla. Devuelve el ancho dibujado.
+static int morseGlyph(int x, int y, const char *code, bool big, uint16_t color) {
+  const int dot  = big ? 3 : 2;
+  const int dash = big ? 9 : 6;
+  const int gap  = big ? 3 : 2;
+  int cx = x;
+  for (const char *c = code; *c; ++c) {
+    int w = (*c == '-') ? dash : dot;
+    display.fillRect(cx, y - dot / 2, w, dot, color);
+    cx += w + gap;
   }
-
-  if (filteredCount == 0) {
-    // Mostrar todo si no hay coincidencias o prefijo vacío
-    for (int i = 0; i < morseTableSize; i++) {
-      filtered[i] = morseTable[i];
-    }
-    filteredCount = morseTableSize;
-  }
-
-  // Lectura del potenciómetro suavizada
-  int potValue = getPotValue(1023);
-  int maxOffset = max(0, filteredCount - itemsPerPage);
-  int scrollSteps = maxOffset + 1;
-  int stepSize = 1024 / scrollSteps;
-  int newOffset = constrain(potValue / stepSize, 0, maxOffset);
-
-  if (newOffset != morseScrollOffset || lastMorsePrefix != morsePrefix || mensajeEnviado || mensajeCancelado) {
-    morseScrollOffset = newOffset;
-    lastMorseScrollOffset = morseScrollOffset;
-
-    // Limpiar solo la zona inferior
-    display.fillRect(0, startY, 128, rowHeight * visibleRows, SH110X_BLACK);
-
-    for (int i = 0; i < itemsPerPage; i++) {
-      int index = morseScrollOffset + i;
-      if (index >= filteredCount) break;
-
-      int row = i / cols;
-      int col = i % cols;
-      int x = startX + col * colWidth;
-      int y = startY + row * rowHeight;
-
-      display.setCursor(x, y);
-      display.println(filtered[index]);
-    }
-
-    display.display();
-		lastMorsePrefix = morsePrefix;
-  }
+  return cx - x - gap;
 }
 
-void drawMorseTable() {
-  const int colWidth = 60;
-  const int rowHeight = 10;
-  const int startX = 0;
-  const int startY = 48;  
-  const int morseTableCols = 2;
-  const int morseTableVisibleRows = 4;  
-  const int morseTableItemsPerPage = morseTableCols * morseTableVisibleRows;
+// Tabla de letras: sin prefijo muestra todas; con prefijo, solo las que empiezan por lo tecleado (y la coincidencia exacta,
+// en píldora). Se desplaza por filas con el potenciómetro. 2 columnas x 5 filas.
+static void drawMorseList() {
+  const int colW = 62, rowH = 10, y0 = 48, rowsVis = 5, cols = 2;
 
-  int potValue = getPotValue(1023);
-
-  // Dividir el rango del potenciómetro en secciones discretas
-  int maxOffset = max(0, morseTableSize - morseTableItemsPerPage);
-  int scrollSteps = maxOffset + 1;
-  int stepSize = 1024 / scrollSteps;
-  int newScrollOffset = constrain(potValue / stepSize, 0, maxOffset);
-
-  // Siempre actualizar
-  morseScrollOffset = newScrollOffset;
-
-  // Borrar solo el área inferior del listado
-  display.fillRect(0, startY, 128, rowHeight * morseTableVisibleRows, SH110X_BLACK);
-
-  // Dibujar nuevas letras/morse
-  for (int i = 0; i < morseTableItemsPerPage; i++) {
-    int index = morseScrollOffset + i;
-    if (index >= morseTableSize) break;
-
-    int row = i / morseTableCols;
-    int col = i % morseTableCols;
-
-    int x = startX + col * colWidth;
-    int y = startY + row * rowHeight;
-
-    display.setCursor(x, y);
-    display.println(morseTable[index]);
+  uint8_t idx[40];
+  int n = 0;
+  if (morsePrefix.length()) {
+    for (int i = 0; i < morseTableSize && n < 40; i++) {
+      int sep = morseTable[i].indexOf(':');
+      if (sep > 0 && morseTable[i].substring(sep + 2).startsWith(morsePrefix)) idx[n++] = (uint8_t)i;
+    }
+  }
+  if (n == 0) {                                   // sin prefijo (o sin coincidencias): la tabla entera
+    for (int i = 0; i < morseTableSize && n < 40; i++) idx[n++] = (uint8_t)i;
   }
 
-  display.display();  // Mostrar los cambios
+  int rowsTotal = (n + cols - 1) / cols;
+  int maxRow = max(0, rowsTotal - rowsVis);
+  int row0 = constrain((getPotValue(1023) * (maxRow + 1)) / 1024, 0, maxRow);
+  morseScrollOffset = row0 * cols;
+  lastMorseScrollOffset = morseScrollOffset;
+
+  for (int i = 0; i < rowsVis * cols; i++) {
+    int k = row0 * cols + i;
+    if (k >= n) break;
+    const String &e = morseTable[idx[k]];
+    int sep = e.indexOf(':');
+    String label = e.substring(0, sep);
+    String code  = e.substring(sep + 2);
+    int cx = 3 + (i % cols) * colW;
+    int y  = y0 + (i / cols) * rowH;
+    bool exact = morsePrefix.length() && code == morsePrefix;
+    if (exact) display.fillRoundRect(cx - 2, y - 2, colW - 2, rowH, 2, SH110X_WHITE);
+    uint16_t ink = exact ? SH110X_BLACK : SH110X_WHITE;
+    display.setTextColor(ink);
+    display.setCursor(cx, y);
+    display.print(label);
+    morseGlyph(cx + 20, y + 3, code.c_str(), false, ink);
+  }
+  display.setTextColor(SH110X_WHITE);
+
+  if (rowsTotal > rowsVis) {                      // barra de desplazamiento (borde derecho)
+    int th = rowsVis * rowH;
+    int bh = max(4, th * rowsVis / rowsTotal);
+    int by = y0 - 2 + (th - bh) * row0 / max(1, maxRow);
+    display.drawFastVLine(126, y0 - 2, th, SH110X_WHITE);
+    display.fillRect(125, by, 3, bh, SH110X_WHITE);
+  }
 }
 
 // Rueda de letras: arriba el texto en construccion (con cursor "_"); en el
 // centro la letra seleccionada en grande con marco y sus vecinas a los lados;
 // abajo las pistas de control. Solo vuelca a la pantalla cuando cambia algo
 // (o si force), para no saturar el bus I2C ni parpadear.
-void drawDial(const String &msg, const char *charset, int len, int index, bool force, const char *finishVerb) {
-  static int         lastIndex = -999;
+void drawDial(const String &msg, const char *charset, int len, int index, bool force, const char *finishVerb,
+              int maxLen, int hold) {
+  static int         lastIndex = -999, lastHold = -1, lastPhase = -1, lastMax = -1;
   static String      lastMsg = String((char)1);   // valor imposible -> primer dibujo
   static const char *lastVerb = nullptr;
-  if (!force && index == lastIndex && msg == lastMsg && finishVerb == lastVerb) return;
-  lastIndex = index;
-  lastMsg = msg;
-  lastVerb = finishVerb;
+  int phase = (millis() / 500) & 1;
+  if (!force && index == lastIndex && msg == lastMsg && finishVerb == lastVerb && hold == lastHold &&
+      phase == lastPhase && maxLen == lastMax) return;
+  lastIndex = index; lastMsg = msg; lastVerb = finishVerb; lastHold = hold; lastPhase = phase; lastMax = maxLen;
 
   display.clearDisplay();
   display.setTextColor(SH110X_WHITE);
-
-  // --- Cabecera + mensaje en construccion ---
-  drawTitleBar("Escribe");
-  display.setTextColor(SH110X_WHITE);
   display.setTextSize(1);
 
-  // Ajuste simple por ancho (21 chars/linea, hasta 4 lineas). Si se pasa,
-  // mostramos el final (lo ultimo escrito). El "_" marca donde se escribe.
-  const int MAXC = 21;
-  const int MAXLINES = 4;
-  String body = msg + "_";
+  // --- Cabecera (con el contador) + texto en construccion ---
+  char cnt[10];
+  snprintf(cnt, sizeof cnt, "%d/%d", (int)msg.length(), maxLen);
+  drawTitleBar("Escribe", cnt);
+
+  // Ajuste por ancho (20 caracteres por linea, hasta 3 lineas = 60). Si se pasa, se ve el final. El "_" parpadea donde se escribe.
+  const int MAXC = 20;
+  const int MAXLINES = 3;
+  String body = msg;
+  if ((int)msg.length() < maxLen) body += phase ? "_" : " ";
   int maxChars = MAXC * MAXLINES;
   if ((int)body.length() > maxChars) body = body.substring(body.length() - maxChars);
-  int y = 16;
+  int y = 17;
   for (int i = 0; i < (int)body.length(); i += MAXC) {
-    display.setCursor(0, y);
+    display.setCursor(4, y);
     display.print(body.substring(i, min((int)body.length(), i + MAXC)));
     y += 10;
   }
 
-  // --- Rueda de caracteres ---
-  // (espacio se dibuja como "_" para que sea visible)
-  const int cy = 74;
-  const int cw = 18;                  // ancho de un caracter a tamano 3 (6*3)
-  const int cx = (128 - cw) / 2;
-
-  // Vecinas (pequenas) a izquierda y derecha de la central.
+  // --- Rueda de caracteres: la letra elegida grande y enmarcada; las vecinas, cada vez mas pequeñas (efecto de perspectiva).
+  // (el espacio se dibuja como "_" para que se vea)
+  auto at = [&](int k) -> char {
+    char c = charset[((k % len) + len) % len];
+    return c == ' ' ? '_' : c;
+  };
+  const int cy = 62;
   display.setTextSize(1);
-  int neigh[4]      = { index - 2, index - 1, index + 1, index + 2 };
-  int neighX[4]     = { 20, 38, 84, 102 };
-  for (int i = 0; i < 4; i++) {
-    int n = ((neigh[i] % len) + len) % len;
-    char c = charset[n];
-    display.setCursor(neighX[i], cy + 8);
-    display.print(c == ' ' ? '_' : c);
-  }
-
-  // Letra central grande con marco.
-  int ci = ((index % len) + len) % len;
-  char cc = charset[ci];
+  display.setCursor(8, cy + 12);   display.print(at(index - 2));
+  display.setCursor(114, cy + 12); display.print(at(index + 2));
+  display.setTextSize(2);
+  display.setCursor(24, cy + 8);   display.print(at(index - 1));
+  display.setCursor(92, cy + 8);   display.print(at(index + 1));
   display.setTextSize(3);
-  display.setCursor(cx, cy);
-  display.print(cc == ' ' ? '_' : cc);
-  display.drawRect(cx - 6, cy - 4, cw + 12, 30, SH110X_WHITE);
-
-  // --- Pistas de control ---
+  display.setCursor(55, cy + 4);   display.print(at(index));
+  display.drawRoundRect(46, cy - 3, 36, 34, 5, SH110X_WHITE);
+  display.drawRoundRect(47, cy - 2, 34, 32, 4, SH110X_WHITE);
+  // flechitas hacia la rueda
+  display.fillTriangle(42, cy + 13, 42, cy + 21, 38, cy + 17, SH110X_WHITE);
+  display.fillTriangle(86, cy + 13, 86, cy + 21, 90, cy + 17, SH110X_WHITE);
   display.setTextSize(1);
-  display.setCursor(0, 110);
-  display.print("A:poner  B:borrar");
-  display.setCursor(0, 119);
-  display.print("(manten B = ");
-  display.print(finishVerb);
-  display.print(")");
+
+  // --- Pista de la pulsacion larga (o aviso de lo que va a pasar al soltar) + barra de botones ---
+  if (hold) {
+    String t = (hold == 1) ? String("suelta: cancelar todo") : String("suelta: ") + finishVerb;
+    int w = 6 * (int)t.length() + 10;
+    display.fillRoundRect((SCREEN_WIDTH - w) / 2, 97, w, 13, 3, SH110X_WHITE);
+    display.setTextColor(SH110X_BLACK);
+    display.setCursor((SCREEN_WIDTH - w) / 2 + 5, 100);
+    display.print(t);
+    display.setTextColor(SH110X_WHITE);
+  } else {
+    Ui_center(String("manten B: ") + finishVerb, 100);
+  }
+  Ui_hintBar("A", "Poner", "B", "Borrar");
 
   display.display();
 }
 
-void drawMorse() {
+// Pantalla de Morse: arriba el texto escrito (con cursor parpadeante), debajo el código que se teclea (dibujado) con la letra
+// que saldría y, mientras se mantiene un botón, si esa pulsación cuenta como punto, raya, cancelar o enviar. Solo se
+// repinta cuando algo cambia (o parpadea el cursor): así el bucle queda libre para medir bien la duración de las pulsaciones.
+void drawMorse(bool force) {
+  static String lastMsg, lastCode, lastPrefix;
+  static int lastRow = -1, lastHold = -1, lastPhase = -1;
 
-  // Limpiar solo la zona superior (la tabla inferior empieza en y=48)
-  display.fillRect(0, 0, 128, 46, SH110X_BLACK);
+  int hold  = morseHoldState;
+  int phase = (millis() / 500) & 1;
+  int potKey = (getPotValue(1023) * 16) / 1024;   // el desplazamiento fino lo calcula drawMorseList; aquí solo se detecta
+                                                  // que el potenciómetro se ha movido (16 posiciones, más que filas)
 
-  drawTitleBar("Morse");
+  if (!force && lastMsg == mensajeAEnviar && lastCode == morseCode && lastPrefix == morsePrefix &&
+      lastRow == potKey && lastHold == hold && lastPhase == phase) return;
+  lastMsg = mensajeAEnviar; lastCode = morseCode; lastPrefix = morsePrefix;
+  lastRow = potKey; lastHold = hold; lastPhase = phase;
+
+  display.clearDisplay();
   display.setTextSize(1);
   display.setTextColor(SH110X_WHITE);
 
-  // Mensaje en construccion + su codigo Morse
-  display.setCursor(0, 17); display.print("Tu: ");    display.print(mensajeAEnviar);
-  display.setCursor(0, 29); display.print("Morse: "); display.print(morseCode);
-  display.drawFastHLine(0, 44, 128, SH110X_WHITE);
+  char cnt[10];
+  snprintf(cnt, sizeof cnt, "%d/%d", (int)mensajeAEnviar.length(), (int)MSG_MAX_TEXT_LEN);
+  drawTitleBar("Morse", cnt);
 
-  if (morsePrefix.length() == 0) {
-    drawMorseTable();
-    lastMorsePrefix = "";
-  } else {
-    drawMorseSuggestion();
+  // Texto escrito (si no cabe, se ve el final) + cursor parpadeante.
+  const int MAXC = 20;
+  String body = mensajeAEnviar;
+  if ((int)body.length() > MAXC - 1) body = ".." + body.substring(body.length() - (MAXC - 3));
+  display.setCursor(4, 17);
+  display.print(body);
+  if (phase) display.print('_');
+
+  // Código tecleado, dibujado: los últimos 5 símbolos caben a la izquierda; a la derecha, la letra o el aviso de pulsación.
+  if (morseCode.length()) {
+    String shown = morseCode.length() > 5 ? morseCode.substring(morseCode.length() - 5) : morseCode;
+    morseGlyph(4, 34, shown.c_str(), true, SH110X_WHITE);
   }
+  if (hold) {
+    static const char *const names[] = { "", "punto", "raya", "cancelar", "enviar" };
+    const char *t = names[hold];
+    int w = 6 * (int)strlen(t) + 8;
+    display.fillRoundRect(124 - w, 27, w, 13, 3, SH110X_WHITE);
+    display.setTextColor(SH110X_BLACK);
+    display.setCursor(124 - w + 4, 30);
+    display.print(t);
+    display.setTextColor(SH110X_WHITE);
+  } else if (morseCode.length()) {
+    char c = morseToChar(morseCode);
+    display.setTextSize(2);
+    display.setCursor(104, 27);
+    display.print(c == ' ' ? '_' : c);
+    display.setTextSize(1);
+    display.setCursor(94, 31);
+    display.print('=');
+  }
+  display.drawFastHLine(4, 44, SCREEN_WIDTH - 8, SH110X_WHITE);
 
+  drawMorseList();
+
+  Ui_center("manten B: enviar", 100);
+  Ui_hintBar("A", ". / -", "B", "Letra");
   display.display();
 }
 

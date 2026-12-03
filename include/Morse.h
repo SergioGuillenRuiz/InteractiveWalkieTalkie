@@ -33,6 +33,7 @@ extern bool mensajeCancelado;
 extern bool primeraVezMenu;       
 extern bool dentroMenuEnviar;    
 
+extern int morseHoldState;       // pulsación en curso: 0 ninguna, 1 punto, 2 raya, 3 cancelar (A muy larga), 4 enviar (B larga)
 extern int morseScrollOffset;
 extern int lastMorseScrollOffset;
 

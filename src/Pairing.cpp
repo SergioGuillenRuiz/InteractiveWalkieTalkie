@@ -257,14 +257,36 @@ static void centerPrint(const String &s, int y, uint8_t size = 1) {
   display.setCursor(x, y); display.print(s);
 }
 
-static void screen(const char *l1, const char *l2, const char *l3, const char *foot1, const char *foot2) {
+// Pie de pantalla en forma "B: cancelar" -> ficha de tecla + accion en la barra de pistas.
+static bool splitFoot(const char *foot, char key[4], const char *&label) {
+  if (!foot) return false;
+  const char *sep = strstr(foot, ": ");
+  if (!sep || sep == foot) return false;
+  size_t kl = (size_t)(sep - foot);
+  if (kl > 3) kl = 3;
+  memset(key, 0, 4);
+  memcpy(key, foot, kl);
+  label = sep + 2;
+  return true;
+}
+// foot1 / foot2 como "A: Si" y "B: No": con las dos, barra de pistas doble; con una sola (foot2), pista centrada.
+static void drawFoot(const char *foot1, const char *foot2) {
+  char k1[4], k2[4]; const char *l1, *l2;
+  bool h1 = splitFoot(foot1, k1, l1), h2 = splitFoot(foot2, k2, l2);
+  if (h1 && h2)      Ui_hintBar(k1, l1, k2, l2);
+  else if (h2)       { if (foot1) centerPrint(foot1, 98, 1); Ui_hintBar(k2, l2); }
+  else if (h1)       Ui_hintBar(k1, l1);
+  else { if (foot1) centerPrint(foot1, 104, 1); if (foot2) centerPrint(foot2, 115, 1); }
+}
+
+static void screen(const char *l1, const char *l2, const char *l3, const char *foot1, const char *foot2, bool radar = false) {
   display.clearDisplay();
   drawTitleBar("Emparejar");
   if (l1) centerPrint(l1, 26, 1);
   if (l2) centerPrint(l2, 40, 1);
   if (l3) centerPrint(l3, 54, 1);
-  if (foot1) centerPrint(foot1, 104, 1);
-  if (foot2) centerPrint(foot2, 115, 1);
+  drawFoot(foot1, foot2);
+  if (radar) Ui_radar(64, 84, 20);
   display.display();
 }
 
@@ -277,8 +299,8 @@ static void drawSas() {
   centerPrint(c, 36, 3);
   centerPrint("Es el MISMO en el", 70, 1);
   centerPrint("otro equipo?", 81, 1);
-  if (!localOk) { centerPrint("A: si, igual", 104, 1); centerPrint("B: no, cancelar", 115, 1); }
-  else          { centerPrint("Esperando al otro...", 104, 1); centerPrint("B: cancelar", 115, 1); }
+  if (!localOk) Ui_hintBar("A", "Si, igual", "B", "No");
+  else          { centerPrint("Esperando al otro...", 98, 1); Ui_hintBar("B", "Cancelar"); }
   display.display();
 }
 
@@ -308,7 +330,7 @@ void startPairing() {
   while (isMorsePressed() || isFinishPressed()) { backgroundTick(); delay(10); }
 
   if (Pairing_isPaired()) {
-    screen("Este equipo ya tiene", "pareja. Emparejar de", "nuevo cambia la clave.", "A: emparejar de nuevo", "B: salir");
+    screen("Ya tienes pareja.", "Emparejar de nuevo", "cambia la clave.", "A: Cambiar", "B: Salir");
     bool go = false;
     while (true) {
       backgroundTick();
@@ -389,7 +411,7 @@ void startPairing() {
 
     switch (g_state) {
       case PS_SEARCH:
-        screen("Pon el otro equipo", "tambien en Emparejar", (now / 500) % 2 ? "Buscando.." : "Buscando...", nullptr, "B: cancelar");
+        screen("Pon el otro equipo", "tambien en Emparejar", (now / 500) % 2 ? "Buscando.." : "Buscando...", nullptr, "B: cancelar", true);
         break;
       case PS_SAS:  drawSas(); break;
       case PS_DONE: screen("Emparejado!", "Solo vosotros dos", "podeis hablar.", nullptr, "A: salir"); break;

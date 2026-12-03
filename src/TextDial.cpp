@@ -90,7 +90,11 @@ DialResult dialTick() {
     s_selectedIdx = s_candidateIdx;
   }
 
-  drawDial(dialMessage, CHARSET, CHARSET_LEN, s_selectedIdx, firstDraw, s_finishVerb);
+  // Aviso de pulsacion larga en curso (la pantalla dice que pasara al soltar).
+  int hold = 0;
+  if (s_morseWasPressed && now - s_morsePressStart >= MORSE_CANCEL_HOLD) hold = 1;
+  else if (s_finishWasPressed && now - s_finishPressStart >= MORSE_SEND_HOLD && dialMessage.length() > 0) hold = 2;
+  drawDial(dialMessage, CHARSET, CHARSET_LEN, s_selectedIdx, firstDraw, s_finishVerb, s_maxLen, hold);
 
   // --- MORSE: corto = anadir letra, largo = cancelar ---
   bool morseNow = isMorsePressed();

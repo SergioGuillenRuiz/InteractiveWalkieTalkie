@@ -13,6 +13,7 @@ bool mensajeCancelado = false;
 bool primeraVezMenu = true;
 bool dentroMenuEnviar = false;
 
+int morseHoldState = 0;
 int morseScrollOffset = 0;
 int lastMorseScrollOffset = 0;
 
@@ -75,14 +76,28 @@ MorseResult createMorseMessage() {
 
   unsigned long now = millis();
 
+  bool first = primeraVezMenu;
   if (primeraVezMenu) {
     lastInputTime = now;
     primeraVezMenu = false;
   }
 
-  drawMorse();
-
   bool morsePressedNow = isMorsePressed();
+  bool finishNow = isFinishPressed();
+  // Qué contará la pulsación en curso (lo enseña la pantalla): A -> punto / raya / cancelar; B larga -> enviar.
+  if (morsePressedNow && morseWasPressed) {
+    unsigned long d = now - morsePressStart;
+    morseHoldState = (d >= MORSE_CANCEL_HOLD) ? 3 : (d >= MORSE_DASH_MIN) ? 2 : 1;
+  } else if (morsePressedNow) {
+    morseHoldState = 1;
+  } else if (finishNow && finishWasPressed && now - finishPressStart >= MORSE_SEND_HOLD) {
+    morseHoldState = 4;
+  } else {
+    morseHoldState = 0;
+  }
+  drawMorse(first);
+
+
   if (morsePressedNow && !morseWasPressed) {
     morsePressStart = now;
     morseLongArmed = false;
@@ -117,7 +132,7 @@ MorseResult createMorseMessage() {
   }
   morseWasPressed = morsePressedNow;
 
-  bool finishPressedNow = isFinishPressed();
+  bool finishPressedNow = finishNow;
   if (finishPressedNow && !finishWasPressed) {
     finishPressStart = now;
     finishLongArmed = false;

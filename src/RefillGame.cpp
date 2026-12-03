@@ -281,12 +281,12 @@ static void initGame() {
 // ============================================================
 static bool startScreen() {
   display.clearDisplay();
-  centerPrint("CERVECERIA", 4, 1);
-  drawMugShape(44, 18, 40, 50, 0.72f);              // jarra-logo, bien llena
-  centerPrint("Llena hasta la marca", 74, 1);
-  centerPrint("POTE: regula caudal", 86, 1);
-  centerPrint("A: para y entrega", 98, 1);
-  centerPrint("A: Jugar  B: Salir", 116, 1);
+  drawTitleBar("CERVECERIA");
+  drawMugShape(44, 17, 40, 46, 0.72f);              // jarra-logo, bien llena
+  centerPrint("Llena hasta la marca", 70, 1);
+  centerPrint("POTE: regula caudal", 81, 1);
+  centerPrint("A: para y entrega", 92, 1);
+  Ui_hintBar("A", "Jugar", "B", "Salir");
   Display_flush();
   while (true) {
     char k = pollButton();
@@ -304,7 +304,7 @@ static bool gameOverScreen(bool barFull) {
   centerPrint(barFull ? "Barra llena!" : "Sin vidas!", 70, 1);
   centerPrint(String("Puntos: ") + String(score), 84, 1);
   centerPrint(String("Jarras: ") + String(completed), 96, 1);
-  centerPrint("A: Otra  B: Salir", 116, 1);
+  Ui_hintBar("A", "Otra", "B", "Salir");
   Display_flush();
   while (true) {
     char k = pollButton();

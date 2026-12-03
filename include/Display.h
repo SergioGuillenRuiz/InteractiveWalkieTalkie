@@ -67,6 +67,8 @@ void Ui_center(const String &s, int y, int size = 1);           // texto centrad
 int  Ui_hint(int x, int y, const char *key, const char *label);
 // Barra de pistas inferior (línea fina + una o dos pistas): Ui_hintBar("A", "Entrar", "B", "Volver").
 void Ui_hintBar(const char *k1, const char *l1, const char *k2 = nullptr, const char *l2 = nullptr);
+// Anillos de radar que nacen en (cx,cy), crecen hasta maxR y se desvanecen: animación de "buscando" (se mueve sola con millis()).
+void Ui_radar(int cx, int cy, int maxR);
 // Lista vertical con la selección en "píldora" que se DESLIZA de una fila a la siguiente (animación breve, atiende la radio).
 // rows: texto de cada fila visible (máx. 5), markers: punto de "nuevo" por fila (puede ser null). total/top pintan la barra
 // de desplazamiento cuando hay más filas de las que caben. first = primera vez (sin animar).
@@ -79,13 +81,14 @@ void Ui_iconGrid(const char *title, const char *const *names, const unsigned cha
 void moveCursor();
 void Display_resetMenuCursor();
 
-void drawMorseSuggestion();
-void drawMorseTable();
-void drawMorse();
+void drawMorse(bool force = false);   // pantalla de Morse (solo repinta si cambia algo; force = al entrar)
 
 // Rueda de letras (composer): mensaje en construccion + dial de caracteres.
 // finishVerb completa la pista "(manten B = <verbo>)": "enviar" o "guardar".
-void drawDial(const String &msg, const char *charset, int len, int index, bool force = false, const char *finishVerb = "enviar");
+// maxLen = tope de caracteres (contador de la cabecera); hold = pulsacion larga en curso: 0 ninguna, 1 A muy larga (cancelar todo),
+// 2 B larga (enviar/guardar al soltar).
+void drawDial(const String &msg, const char *charset, int len, int index, bool force = false, const char *finishVerb = "enviar",
+              int maxLen = 60, int hold = 0);
 
 bool animateHippo();
 bool animateHippoWithZzz();

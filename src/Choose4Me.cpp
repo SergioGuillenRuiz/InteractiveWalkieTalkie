@@ -127,11 +127,10 @@ void animateDecisionMaking() {
 
 static void drawStartScreen() {
   Display_clear();
-  centerPrint("CHOOSE4ME", 2, 2);
-  drawMagicBall(44, 22, 40, false);
-  centerPrint("Piensa tu pregunta", 70);
-  centerPrint("A: Preguntar", 96);
-  centerPrint("B: Salir", 110);
+  drawTitleBar("CHOOSE4ME");
+  drawMagicBall(40, 21, 48, false);
+  centerPrint("Piensa tu pregunta", 82);
+  Ui_hintBar("A", "Preguntar", "B", "Salir");
   Display_flush();
 }
 
@@ -139,8 +138,7 @@ static void drawResultScreen(const char *answer) {
   Display_clear();
   drawMagicBall(44, 6, 40, false);
   drawAnswer(answer);
-  centerPrint("A: Otra vez", 110);
-  centerPrint("B: Salir", 120);
+  Ui_hintBar("A", "Otra vez", "B", "Salir");
   Display_flush();
 }
 
